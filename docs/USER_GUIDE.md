@@ -1,106 +1,91 @@
 # Hướng dẫn sử dụng & Tùy biến (User Guide)
 
-Tài liệu này hướng dẫn cách cấu hình, tạo trang HTML wallpaper mới và quản lý dịch vụ **`omarchy-html-wallpaper`**.
+Tài liệu này hướng dẫn cách cấu hình, sử dụng tính năng tương tác (Interactive Mode), và tùy biến giao diện hình nền HTML.
 
 ---
 
-## 1. Cấu trúc thư mục người dùng
+## 1. Điều khiển Chế độ Tương tác (Interactive Controls)
 
-Sau khi cài đặt, hệ thống sẽ sử dụng các đường dẫn sau:
-```
-~/.config/omarchy/
-├── html-backgrounds.json      # File ánh xạ màn hình -> URL/File HTML
-└── wallpapers/
-    └── hdmi.html              # Trang HTML wallpaper mặc định
-~/.local/bin/
-└── omarchy-html-wallpaper     # Binary thực thi
-~/.config/systemd/user/
-└── omarchy-html-wallpaper.service # File dịch vụ chạy nền
+Bạn có thể chuyển đổi giữa **Chế độ Desktop bình thường (chuột xuyên qua)** và **Chế độ Tương tác (click vào web)** bằng 2 cách:
+
+### 1.1. Bằng phím tắt (Khuyên dùng)
+- **`SUPER + ALT + W`**: Bật hoặc Tắt nhanh chế độ tương tác.
+- Hệ thống sẽ hiển thị thông báo popup trên màn hình:
+  - 🔔 *Tương tác: BẬT (Interactive ON)*
+  - 🔔 *Tương tác: TẮT (Passthrough)*
+
+### 1.2. Bằng dòng lệnh CLI
+```bash
+# Lật trạng thái tương tác của màn hình HDMI-A-1:
+omarchy-html-wallpaper toggle
+
+# Xem trạng thái hiện tại dạng JSON:
+omarchy-html-wallpaper status
+
+# Tải lại cấu hình sau khi sửa file html-backgrounds.json:
+omarchy-html-wallpaper reload
 ```
 
 ---
 
-## 2. Cấu hình gán màn hình (`html-backgrounds.json`)
+## 2. Cấu hình gán màn hình & Vùng tương tác (`html-backgrounds.json`)
 
-Mở file `~/.config/omarchy/html-backgrounds.json`:
+Mở file cấu hình tại: `~/.config/omarchy/html-backgrounds.json`
+
+### 2.1. Cấu hình cơ bản (Tương tác toàn màn hình hoặc Pass-through)
 ```json
 {
   "monitors": {
     "HDMI-A-1": {
-      "url": "file:///home/tuzy/.config/omarchy/wallpapers/hdmi.html"
+      "url": "file:///home/tuzy/.config/omarchy/wallpapers/hdmi.html",
+      "interactive": false,
+      "regions": []
     }
   }
 }
 ```
+- `interactive`: `true` (mặc định bật tương tác khi khởi động) hoặc `false` (mặc định chuột xuyên qua).
+- `regions`: Để `[]` nếu muốn cho phép tương tác trên toàn bộ màn hình khi ở chế độ interactive.
 
-### Các trường hợp cấu hình:
-1. **Dùng file HTML nội bộ khác**:
-   ```json
-   "HDMI-A-1": {
-     "url": "file:///home/tuzy/MyProjects/dashboard/index.html"
-   }
-   ```
-2. **Dùng trang web online**:
-   ```json
-   "HDMI-A-1": {
-     "url": "https://webrender.example.com/ambient"
-   }
-   ```
-3. **Thêm màn hình khác (ví dụ: DP-1)**:
-   ```json
-   {
-     "monitors": {
-       "HDMI-A-1": {
-         "url": "file:///home/tuzy/.config/omarchy/wallpapers/hdmi.html"
-       },
-       "DP-1": {
-         "url": "file:///home/tuzy/.config/omarchy/wallpapers/secondary.html"
-       }
-     }
-   }
-   ```
-
-*Lưu ý: Màn hình nào không được liệt kê trong file JSON này sẽ tiếp tục sử dụng hình nền mặc định của Omarchy.*
-
-Sau khi sửa file JSON, khởi động lại dịch vụ:
-```bash
-systemctl --user restart omarchy-html-wallpaper
+### 2.2. Cấu hình Vùng chọn tương tác (Selective Region Masking)
+Nếu bạn chỉ muốn click chuột vào một widget cụ thể (ví dụ: một thẻ đồng hồ ở giữa màn hình từ tọa độ x=700, y=300, rộng=520, cao=380):
+```json
+{
+  "monitors": {
+    "HDMI-A-1": {
+      "url": "file:///home/tuzy/.config/omarchy/wallpapers/hdmi.html",
+      "interactive": true,
+      "regions": [
+        {
+          "x": 700,
+          "y": 300,
+          "width": 520,
+          "height": 380
+        }
+      ]
+    }
+  }
+}
 ```
+*Lợi ích*: Khi bật tương tác, chỉ khu vực tọa độ trên mới bắt chuột (click nút, nhập ô text). Toàn bộ vùng màn hình còn lại vẫn là desktop bình thường!
 
 ---
 
-## 3. Hướng dẫn thiết kế HTML Wallpaper tối ưu
+## 3. Quản lý dịch vụ với Systemd
 
-Để trang HTML chạy mượt mà, đẹp mắt và tiết kiệm điện:
-
-### 3.1. Thiết lập CSS căn bản
-```css
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-  user-select: none; /* Tránh bôi đen văn bản khi click */
-}
-body {
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden; /* Tuyệt đối không để hiện thanh cuộn */
-  background: #0f172a; /* Màu nền dự phòng */
-}
-```
-
-### 3.2. Hiệu năng & Hoạt ảnh
-- **Sử dụng `requestAnimationFrame`**: Luôn sử dụng `requestAnimationFrame` thay vì `setInterval` cho các hoạt ảnh canvas hoặc CSS transforms.
-- **Tối ưu GPU**: Sử dụng các thuộc tính có tăng tốc phần cứng như `transform: translate3d(...)`, `opacity`. Tránh thay đổi `top`, `left`, `width`, `height` liên tục.
-- **Tiết kiệm tài nguyên**: Hạn chế số lượng particle canvas dưới 100 điểm để giảm tải cho GPU khi chạy nền.
-
----
-
-## 4. Quản lý dịch vụ bằng Systemd
-
-| Tác vụ | Lệnh |
+| Thao tác | Lệnh thực hiện |
 | :--- | :--- |
 | **Kiểm tra trạng thái** | `systemctl --user status omarchy-html-wallpaper` |
-| **Khởi động lại (Reload)** | `systemctl --user restart omarchy-html-wallpaper` |
+| **Khởi động lại** | `systemctl --user restart omarchy-html-wallpaper` |
 | **Tạm dừng** | `systemctl --user stop omarchy-html-wallpaper` |
-| **Xem nhật ký log** | `journalctl --user -u omarchy-html-wallpaper -f` |
+| **Xem logs thời gian thực** | `journalctl --user -u omarchy-html-wallpaper -f` |
+
+---
+
+## 4. Tùy biến trang HTML mẫu (`hdmi.html`)
+
+File mẫu tại `~/.config/omarchy/wallpapers/hdmi.html` đã được tích hợp sẵn:
+- **Đồng hồ thời gian thực** cập nhật từng giây.
+- **Nút bấm đếm số lần click**: Click để tăng bộ đếm nhằm kiểm tra tính năng tương tác.
+- **Ô nhập ghi chú nhanh (Quick Note)**: Tự động lưu nội dung bạn gõ vào `localStorage` của trình duyệt.
+- **Hiệu ứng hạt Canvas mượt mà**: Tự động co giãn theo độ phân giải màn hình.

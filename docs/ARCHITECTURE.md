@@ -4,37 +4,45 @@ Tài liệu này giải thích chi tiết về mặt kỹ thuật, kiến trúc 
 
 ---
 
-## 1. Bài toán kỹ thuật
+## 1. Bài toán kỹ thuật & Thách thức
 
 Trên các hệ thống Linux hiện đại dùng Wayland (đặc biệt là compositor Hyprland), việc đặt một trang web làm hình nền (wallpaper) đối mặt với 3 thách thức lớn:
 1. **Quản lý phân tầng (Layering Model)**: Wayland không có khái niệm cửa sổ "nằm dưới cùng" giống như X11 `_NET_WM_WINDOW_TYPE_DESKTOP`. Mọi bề mặt muốn làm nền phải sử dụng giao thức **`wlr-layer-shell-v1`**.
 2. **Khởi tạo Web Engine**: Các web engine hiện đại (Chromium base qua `QtWebEngine`) yêu cầu phải có `argc` và `argv` hợp lệ để thiết lập `base::CommandLine`. Nếu nạp động vào một tiến trình không khởi tạo đúng (như Quickshell), engine sẽ gây lỗi `FATAL: Argument list is empty`.
-3. **Trong suốt về mặt nhập liệu (Input Pass-through)**: Một trang web bình thường sẽ chiếm quyền chuột (click, scroll) và phím. Để sử dụng desktop như bình thường, cửa sổ phải trở nên "vô hình" trước các sự kiện pointer và bàn phím của Wayland compositor.
+3. **Mô hình Tương tác Hợp nhất (Unified Interaction Model)**: Làm sao để vừa có thể tương tác (click nút, nhập text, kéo 3D) trên hình nền, vừa không làm mất trải nghiệm sử dụng desktop thông thường (quét chuột, kéo cửa sổ).
 
 ---
 
-## 2. Kiến trúc giải pháp
+## 2. Kiến trúc giải pháp Hợp nhất (Unified Interactive Architecture)
+
+Hệ thống được thiết kế theo mô hình 3 tầng hợp nhất:
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                      HYPRLAND COMPOSITOR                    │
-├─────────────────────────────────────────────────────────────┤
-│  Layer Overlay    (Lock screen, modal dialogs)              │
-├─────────────────────────────────────────────────────────────┤
-│  Layer Top        (Omarchy status bar, dock, toasts)        │
-├─────────────────────────────────────────────────────────────┤
-│  Toplevel Windows (Terminal, Browser, VS Code, Apps...)     │
-├─────────────────────────────────────────────────────────────┤
-│  ★ Layer Bottom ★  ==> [omarchy-html-wallpaper on HDMI-A-1] │
-│                    - WebEngineView render HTML              │
-│                    - Input Region = empty (Pass-through)    │
-├─────────────────────────────────────────────────────────────┤
-│  Layer Background ==> [omarchy-shell static wallpaper]      │
-│                    (Màn hình eDP-1, laptop display)         │
-└─────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│ 1. TẦNG ĐIỀU KHIỂN & IPC (Control Layer)                        │
+│    - Phím tắt Hyprland: SUPER + ALT + W                         │
+│    - CLI Commands: toggle / reload / status                     │
+│    - Giao tiếp qua UNIX Domain Socket (QLocalServer)            │
+├─────────────────────────────────────────────────────────────────┤
+│ 2. TẦNG CỬA SỔ WAYLAND (LayerShell Engine)                      │
+│    - Layer: LayerBottom (nằm dưới app, nằm trên static bg)      │
+│    - Input Masking động:                                        │
+│        • Passthrough: view->setMask(QRegion()) [Rỗng]           │
+│        • Full Interactive: view->setMask(QRegion(0,0,W,H))      │
+│        • Selective: view->setMask(customBoundingBoxes)          │
+│    - Keyboard Interactivity: OnDemand (chỉ nhận phím khi cần)   │
+├─────────────────────────────────────────────────────────────────┤
+│ 3. TẦNG NỘI DUNG WEB (DOM & CSS Events)                         │
+│    - WebEngineView render HTML5/Canvas/CSS/JS                   │
+│    - Lưu trữ LocalStorage, WebGL GPU acceleration               │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-### 2.1. Lựa chọn tầng hiển thị: Tại sao là `LayerBottom`?
+---
+
+## 3. Các cơ chế kỹ thuật cốt lõi
+
+### 3.1. Phân tầng Layer Shell: Tại sao chọn `LayerBottom`?
 Giao thức `wlr-layer-shell` định nghĩa 4 tầng:
 - `LayerBackground` (0): Nơi các trình quản lý nền mặc định (như `omarchy-shell` hay `swaybg`) đang vẽ ảnh tĩnh của theme.
 - `LayerBottom` (1): Tầng nằm **ngay trên** `LayerBackground` nhưng **nằm dưới** tất cả các cửa sổ thông thường (`toplevel`).
@@ -44,39 +52,37 @@ Bằng cách đưa `omarchy-html-wallpaper` vào `LayerBottom` trên monitor `HD
 - Các cửa sổ ứng dụng khác khi mở trên `HDMI-A-1` vẫn đè lên trang web bình thường.
 - Không cần phải tắt hay can thiệp vào `omarchy-shell` trên các màn hình khác (như `eDP-1`).
 
-### 2.2. Kỹ thuật Input Pass-through (Click chuột xuyên qua)
-Trong Wayland, compositor xác định cửa sổ nào nhận chuột dựa vào **Input Region**.
-Trong Qt / LayerShellQt:
+### 3.2. Quản lý Input Mask động (Dynamic Input Masking)
+Compositor Wayland xác định bề mặt nào nhận chuột dựa vào **Input Region**:
 ```cpp
-// Đặt vùng nhận chuột thành rỗng (empty QRegion)
-view->setMask(QRegion());
+void WallpaperManager::applyInteraction(const QString &screenName) {
+    if (!cfg.interactive) {
+        // Chế độ Passthrough: Vùng mask rỗng -> Chuột rơi xuyên qua desktop 100%
+        view->setMask(QRegion());
+        lsw->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+    } else {
+        if (!cfg.regions.isEmpty()) {
+            // Chế độ Vùng chỉ định: Chỉ các tọa độ định nghĩa mới bắt chuột
+            QRegion selectiveMask;
+            for (const QRect &r : cfg.regions) selectiveMask += r;
+            view->setMask(selectiveMask);
+        } else {
+            // Chế độ Tương tác Toàn màn hình: Toàn bộ desktop nhận sự kiện cho web
+            view->setMask(QRegion(0, 0, sz.width(), sz.height()));
+        }
+        // Cho phép gõ phím thông minh khi click vào input field
+        lsw->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+    }
+}
 ```
-Khi compositor nhận được bề mặt có input region rỗng, nó sẽ bỏ qua bề mặt này khi phát hiện va chạm con trỏ (pointer hit-test) và chuyển tiếp sự kiện click, kéo, cuộn xuống lớp bên dưới hoặc xử lý các phím tắt/cử chỉ của Hyprland.
 
-Kết hợp với:
-```cpp
-lsw->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
-```
-Cửa sổ sẽ hoàn toàn không nhận phím, không chiếm focus, biến trang web thành một "bức ảnh nền sống" thực thụ.
+### 3.3. Giao tiếp nội bộ không độ trễ (IPC Control)
+Tiến trình daemon mở một socket UNIX tại `$XDG_RUNTIME_DIR/omarchy-html-wallpaper.sock`.
+- Khi người dùng nhấn phím tắt hoặc gõ CLI `omarchy-html-wallpaper toggle`, một client socket ngắn hạn kết nối và gửi tín hiệu trong **dưới 1ms**.
+- Trạng thái tương tác được lật ngay lập tức mà không cần khởi động lại tiến trình hay reload lại trang web.
+- Trình quản lý tự động phát thông báo desktop qua `notify-send` để phản hồi trạng thái cho người dùng.
 
-### 2.3. Quản lý vòng đời màn hình (Multi-monitor Lifecycle)
-Trình quản lý `WallpaperManager` trong `src/main.cpp`:
-- Sử dụng tín hiệu `QGuiApplication::screenAdded` và `screenRemoved`.
-- Khi cắm thêm màn hình `HDMI-A-1` (hotplug), engine tự động phát hiện và sinh một `QQuickView` mới gắn vào màn hình đó.
-- Khi rút dây màn hình, engine thu hồi bộ nhớ và hủy `QQuickView` tương ứng để giải phóng RAM và GPU texture.
-
----
-
-## 3. Cấu trúc mã nguồn
-
-- **`src/main.cpp`**: 
-  - Khởi tạo `QtWebEngineQuick::initialize()`.
-  - Đọc file JSON cấu hình `~/.config/omarchy/html-backgrounds.json`.
-  - Thiết lập thuộc tính `LayerShellQt::Window` (anchors, scope, screen, layer).
-  - Gán `view->setMask(QRegion())`.
-- **`src/wallpaper.qml`**:
-  - Khởi tạo component `WebEngineView`.
-  - Bật cấu hình `localContentCanAccessFileUrls` và `localContentCanAccessRemoteUrls`.
-  - Tắt thanh cuộn (`showScrollBars: false`) và đặt nền trong suốt (`backgroundColor: "transparent"`).
-- **`wallpaper.pro`**:
-  - File định nghĩa build của qmake6, liên kết thư viện `LayerShellQtInterface` và module `webenginequick`.
+### 3.4. Quản lý vòng đời màn hình (Screen Hotplugging)
+Sử dụng các tín hiệu `QGuiApplication::screenAdded` và `screenRemoved`:
+- Cắm dây HDMI: Tự động phát hiện màn hình và khởi tạo WebEngineView tương ứng.
+- Rút dây HDMI: Giải phóng tài nguyên và hủy view tương ứng.

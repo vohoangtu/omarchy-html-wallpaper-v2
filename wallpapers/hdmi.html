@@ -43,6 +43,11 @@
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 2rem;
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.1);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .container:hover {
+      border-color: rgba(56, 189, 248, 0.3);
+      transform: translateY(-2px);
     }
     .badge {
       display: inline-flex;
@@ -89,6 +94,50 @@
       font-weight: 400;
       letter-spacing: 0.05em;
     }
+    .interactive-widget {
+      margin-top: 1.5rem;
+      display: flex;
+      gap: 0.75rem;
+      justify-content: center;
+      align-items: center;
+    }
+    .interactive-btn {
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 0.5rem 1.25rem;
+      border-radius: 0.75rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .interactive-btn:hover {
+      background: rgba(56, 189, 248, 0.3);
+      border-color: #38bdf8;
+      transform: scale(1.05);
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+    }
+    .interactive-btn:active {
+      transform: scale(0.98);
+    }
+    .interactive-input {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #f8fafc;
+      padding: 0.5rem 1rem;
+      border-radius: 0.75rem;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .interactive-input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+    }
     .footer {
       margin-top: 1.8rem;
       display: flex;
@@ -113,6 +162,15 @@
     </div>
     <div class="clock" id="clock">00:00<span class="seconds" id="seconds">:00</span></div>
     <div class="date" id="date">Đang tải ngày...</div>
+    
+    <div class="interactive-widget">
+      <button class="interactive-btn" id="clickCounter">
+        <span>✨ Bấm thử:</span>
+        <strong id="counterValue">0</strong>
+      </button>
+      <input type="text" class="interactive-input" placeholder="Ghi chú nhanh..." id="quickNote" />
+    </div>
+
     <div class="footer">
       <span>OMARCHY LINUX</span>
       <span>•</span>
@@ -121,6 +179,7 @@
   </div>
 
   <script>
+    // Live Clock Update
     function updateClock() {
       const now = new Date();
       const hours = String(now.getHours()).padStart(2, '0');
@@ -137,6 +196,25 @@
     setInterval(updateClock, 1000);
     updateClock();
 
+    // Interactive Button Click Test
+    let count = 0;
+    const btn = document.getElementById('clickCounter');
+    const val = document.getElementById('counterValue');
+    btn.addEventListener('click', () => {
+      count++;
+      val.textContent = count;
+      btn.style.transform = 'scale(1.1)';
+      setTimeout(() => btn.style.transform = '', 150);
+    });
+
+    // Quick Note Auto-save to LocalStorage
+    const note = document.getElementById('quickNote');
+    note.value = localStorage.getItem('omarchy_quick_note') || '';
+    note.addEventListener('input', (e) => {
+      localStorage.setItem('omarchy_quick_note', e.target.value);
+    });
+
+    // Ambient Particles
     const canvas = document.getElementById('particles');
     const ctx = canvas.getContext('2d');
     let width, height, particles = [];

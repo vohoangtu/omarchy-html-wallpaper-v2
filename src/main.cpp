@@ -6,13 +6,30 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QDebug>
 #include <QtWebEngineQuick>
 #include <LayerShellQt/window.h>
 #include <QMap>
+#include <QVector>
+#include <QRect>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QProcess>
+#include <iostream>
+
+static QString getSocketPath() {
+    QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (runtimeDir.isEmpty()) {
+        runtimeDir = QDir::tempPath();
+    }
+    return runtimeDir + "/omarchy-html-wallpaper.sock";
+}
 
 struct MonitorConfig {
     QString url;
+    bool interactive = false;
+    QVector<QRect> regions;
 };
 
 class WallpaperManager : public QObject {
@@ -23,6 +40,7 @@ public:
         connect(qApp, &QGuiApplication::screenAdded, this, &WallpaperManager::onScreenAdded);
         connect(qApp, &QGuiApplication::screenRemoved, this, &WallpaperManager::onScreenRemoved);
         setupScreens();
+        setupIpcServer();
     }
 
     void loadConfig() {
@@ -34,16 +52,36 @@ public:
             QJsonObject monitors = obj.value("monitors").toObject();
             for (auto it = monitors.begin(); it != monitors.end(); ++it) {
                 QString screenName = it.key();
-                QString url = it.value().toObject().value("url").toString();
+                QJsonObject monObj = it.value().toObject();
+                QString url = monObj.value("url").toString();
+                bool interactive = monObj.value("interactive").toBool(false);
+
+                QVector<QRect> regions;
+                QJsonArray regArr = monObj.value("regions").toArray();
+                for (const QJsonValue &v : regArr) {
+                    QJsonObject ro = v.toObject();
+                    int x = ro.value("x").toInt(0);
+                    int y = ro.value("y").toInt(0);
+                    int w = ro.value("width").toInt(0);
+                    int h = ro.value("height").toInt(0);
+                    if (w > 0 && h > 0) {
+                        regions.append(QRect(x, y, w, h));
+                    }
+                }
+
                 if (!url.isEmpty()) {
-                    m_configs[screenName] = { url };
+                    m_configs[screenName] = { url, interactive, regions };
                 }
             }
         }
 
-        // Fallback default specifically for HDMI-A-1 if not explicitly overridden:
+        // Default fallback specifically for HDMI-A-1 if not explicitly in config:
         if (!m_configs.contains("HDMI-A-1")) {
-            m_configs["HDMI-A-1"] = { "file://" + QDir::homePath() + "/.config/omarchy/wallpapers/hdmi.html" };
+            m_configs["HDMI-A-1"] = {
+                "file://" + QDir::homePath() + "/.config/omarchy/wallpapers/hdmi.html",
+                false,
+                {}
+            };
         }
     }
 
@@ -68,11 +106,9 @@ public:
         view->setSource(QUrl("qrc:/wallpaper.qml"));
         view->setColor(QColor(Qt::transparent));
 
-        // Configure Wayland Layer Shell
+        // Configure LayerShellQt on LayerBottom (above static wallpaper, below windows)
         LayerShellQt::Window *lsw = LayerShellQt::Window::get(view);
         if (lsw) {
-            // LayerBottom: Sits strictly above the desktop wallpaper layer (LayerBackground),
-            // but stays beneath all normal and tiled application windows.
             lsw->setLayer(LayerShellQt::Window::LayerBottom);
             lsw->setAnchors(LayerShellQt::Window::Anchors(
                 LayerShellQt::Window::AnchorTop |
@@ -81,17 +117,112 @@ public:
                 LayerShellQt::Window::AnchorRight
             ));
             lsw->setExclusiveZone(-1);
-            lsw->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
             lsw->setScope("html-wallpaper-" + name);
             lsw->setScreen(screen);
         }
 
-        // Set empty input mask so all mouse clicks/drags pass through cleanly to the desktop
-        view->setMask(QRegion());
         view->show();
-        view->setMask(QRegion());
-
         m_views[name] = view;
+
+        // Apply input masking & keyboard interactivity based on config
+        applyInteraction(name);
+    }
+
+    void applyInteraction(const QString &screenName) {
+        if (!m_views.contains(screenName)) return;
+        QQuickView *view = m_views[screenName];
+        if (!view) return;
+
+        const MonitorConfig &cfg = m_configs[screenName];
+        LayerShellQt::Window *lsw = LayerShellQt::Window::get(view);
+
+        if (!cfg.interactive) {
+            // Mode 1: Passthrough (Mask is completely empty -> mouse clicks pass through 100%)
+            view->setMask(QRegion());
+            if (lsw) {
+                lsw->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+            }
+            qDebug() << "[omarchy-html-wallpaper] Interaction on" << screenName << "set to: PASSTHROUGH (off)";
+        } else {
+            // Mode 2 & 3: Interactive (either custom regions or full screen)
+            if (!cfg.regions.isEmpty()) {
+                // Selective Region Masking: only specified bounding boxes receive mouse events
+                QRegion selectiveMask;
+                for (const QRect &r : cfg.regions) {
+                    selectiveMask += r;
+                }
+                view->setMask(selectiveMask);
+                qDebug() << "[omarchy-html-wallpaper] Interaction on" << screenName
+                         << "set to: SELECTIVE REGIONS (" << cfg.regions.size() << "regions)";
+            } else {
+                // Full Screen Interactive: entire desktop receives clicks for the web app
+                QScreen *screen = view->screen();
+                QSize sz = screen ? screen->size() : QSize(3840, 2160);
+                view->setMask(QRegion(0, 0, sz.width(), sz.height()));
+                qDebug() << "[omarchy-html-wallpaper] Interaction on" << screenName << "set to: FULL INTERACTIVE";
+            }
+
+            if (lsw) {
+                // OnDemand keyboard interactivity: receives keys when clicking an input,
+                // but releases back immediately when clicking other windows.
+                lsw->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+            }
+        }
+    }
+
+    void toggleInteractive(const QString &targetScreen = QString()) {
+        QString screenName = targetScreen;
+        if (screenName.isEmpty()) {
+            if (!m_configs.isEmpty()) {
+                screenName = m_configs.firstKey();
+            }
+        }
+
+        if (screenName.isEmpty() || !m_configs.contains(screenName)) {
+            qDebug() << "[omarchy-html-wallpaper] No matching screen to toggle.";
+            return;
+        }
+
+        bool nextState = !m_configs[screenName].interactive;
+        m_configs[screenName].interactive = nextState;
+        applyInteraction(screenName);
+
+        QString statusText = nextState ? "Tương tác: BẬT (Interactive ON)" : "Tương tác: TẮT (Passthrough)";
+        QProcess::startDetached("notify-send", {
+            "-a", "HTML Wallpaper",
+            "-t", "2000",
+            "HTML Wallpaper (" + screenName + ")",
+            statusText
+        });
+    }
+
+    void reloadConfig() {
+        qDebug() << "[omarchy-html-wallpaper] Reloading configuration...";
+        loadConfig();
+        for (auto it = m_views.begin(); it != m_views.end(); ++it) {
+            applyInteraction(it.key());
+        }
+        QProcess::startDetached("notify-send", {
+            "-a", "HTML Wallpaper",
+            "-t", "1500",
+            "HTML Wallpaper",
+            "Đã tải lại cấu hình (Config reloaded)"
+        });
+    }
+
+    QString getStatusJson() const {
+        QJsonObject root;
+        QJsonObject mons;
+        for (auto it = m_configs.begin(); it != m_configs.end(); ++it) {
+            QJsonObject m;
+            m["url"] = it.value().url;
+            m["interactive"] = it.value().interactive;
+            m["regions_count"] = it.value().regions.size();
+            m["active"] = m_views.contains(it.key());
+            mons[it.key()] = m;
+        }
+        root["monitors"] = mons;
+        return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact));
     }
 
     void onScreenAdded(QScreen *screen) {
@@ -102,7 +233,7 @@ public:
     void onScreenRemoved(QScreen *screen) {
         for (auto it = m_views.begin(); it != m_views.end(); ) {
             if (it.value()->screen() == screen) {
-                qDebug() << "[omarchy-html-wallpaper] Screen removed, releasing view for:" << it.key();
+                qDebug() << "[omarchy-html-wallpaper] Screen disconnected, cleanup:" << it.key();
                 it.value()->deleteLater();
                 it = m_views.erase(it);
             } else {
@@ -112,14 +243,101 @@ public:
     }
 
 private:
+    void setupIpcServer() {
+        QString sockPath = getSocketPath();
+        QLocalServer::removeServer(sockPath);
+
+        m_ipcServer = new QLocalServer(this);
+        connect(m_ipcServer, &QLocalServer::newConnection, this, [this]() {
+            QLocalSocket *client = m_ipcServer->nextPendingConnection();
+            if (!client) return;
+            connect(client, &QLocalSocket::readyRead, this, [this, client]() {
+                QString cmd = QString::fromUtf8(client->readAll()).trimmed();
+                QStringList parts = cmd.split(" ", Qt::SkipEmptyParts);
+                QString action = parts.value(0).toLower();
+                QString arg = parts.value(1);
+
+                if (action == "toggle") {
+                    toggleInteractive(arg);
+                    client->write("OK\n");
+                } else if (action == "reload") {
+                    reloadConfig();
+                    client->write("OK\n");
+                } else if (action == "status") {
+                    client->write(getStatusJson().toUtf8() + "\n");
+                } else {
+                    client->write("ERROR: Unknown command\n");
+                }
+                client->flush();
+                client->disconnectFromServer();
+            });
+        });
+
+        if (m_ipcServer->listen(sockPath)) {
+            qDebug() << "[omarchy-html-wallpaper] IPC listening on" << sockPath;
+        } else {
+            qWarning() << "[omarchy-html-wallpaper] Failed to start IPC server:" << m_ipcServer->errorString();
+        }
+    }
+
     QMap<QString, MonitorConfig> m_configs;
     QMap<QString, QQuickView*> m_views;
+    QLocalServer *m_ipcServer = nullptr;
 };
 
+static int handleClientCommand(const QString &command, const QString &arg) {
+    QLocalSocket socket;
+    socket.connectToServer(getSocketPath());
+    if (!socket.waitForConnected(1000)) {
+        std::cerr << "Lỗi: Không kết nối được với tiến trình omarchy-html-wallpaper đang chạy." << std::endl;
+        std::cerr << "(Dịch vụ có thể chưa khởi động: systemctl --user start omarchy-html-wallpaper)" << std::endl;
+        return 1;
+    }
+
+    QString msg = command;
+    if (!arg.isEmpty()) {
+        msg += " " + arg;
+    }
+    socket.write(msg.toUtf8() + "\n");
+    socket.flush();
+
+    if (socket.waitForReadyRead(2000)) {
+        QByteArray response = socket.readAll();
+        std::cout << response.constData();
+    }
+    socket.disconnectFromServer();
+    return 0;
+}
+
 int main(int argc, char *argv[]) {
-    // Chromium base::CommandLine requires valid argc/argv from main()
+    if (argc >= 2) {
+        QString firstArg = QString::fromLocal8Bit(argv[1]).trimmed();
+        if (firstArg == "toggle" || firstArg == "--toggle") {
+            QCoreApplication app(argc, argv);
+            QString target = (argc >= 3) ? QString::fromLocal8Bit(argv[2]) : "";
+            return handleClientCommand("toggle", target);
+        }
+        if (firstArg == "reload" || firstArg == "--reload") {
+            QCoreApplication app(argc, argv);
+            return handleClientCommand("reload", "");
+        }
+        if (firstArg == "status" || firstArg == "--status") {
+            QCoreApplication app(argc, argv);
+            return handleClientCommand("status", "");
+        }
+        if (firstArg == "-h" || firstArg == "--help" || firstArg == "help") {
+            std::cout << "Sử dụng: omarchy-html-wallpaper [lệnh]\n\n"
+                      << "Lệnh điều khiển:\n"
+                      << "  toggle [tên_màn_hình]   Bật / Tắt chế độ tương tác (Interactive Toggle)\n"
+                      << "  reload                  Tải lại cấu hình html-backgrounds.json\n"
+                      << "  status                  Xem trạng thái các màn hình dạng JSON\n"
+                      << "  (không có tham số)      Khởi chạy daemon dịch vụ hình nền\n";
+            return 0;
+        }
+    }
+
     QtWebEngineQuick::initialize();
-    
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("omarchy-html-wallpaper");
     app.setOrganizationName("Omarchy");

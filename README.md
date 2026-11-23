@@ -9,59 +9,42 @@ Một công cụ hiển thị hình nền định dạng HTML độc lập cho t
 ## ✨ Tính năng nổi bật (Features)
 
 - 🖥️ **Độc lập từng màn hình (Per-Monitor)**: Cho phép chỉ định trang HTML cụ thể cho màn hình phụ (`HDMI-A-1`), trong khi màn hình chính (`eDP-1`) vẫn hiển thị hình nền tĩnh/theme của Omarchy như bình thường.
-- 🖱️ **Không cướp chuột / phím (Pass-through Input)**: Sử dụng kỹ thuật input mask rỗng của Wayland. Mọi cú click, rê chuột, thao tác kéo thả trên desktop hoạt động 100% tự nhiên.
+- 🎯 **Kiến trúc Tương tác Hợp nhất (Unified Interactive Architecture)**:
+  - **Chế độ Mặc định (Passthrough)**: Chuột click xuyên qua 100% như desktop bình thường.
+  - **Phím tắt chuyển đổi tức thì (`SUPER + ALT + W`)**: Bật / Tắt nhận tương tác chuột ngay lập tức mà không cần reload trang.
+  - **Tương tác theo vùng (Selective Region Masking)**: Hỗ trợ chỉ định tọa độ các ô widget nhận chuột trong file JSON, các vùng còn lại vẫn là desktop.
+  - **Bàn phím thông minh (`OnDemand`)**: Tự động nhận phím khi bấm vào ô input và trả lại phím cho hệ thống khi click ra ngoài.
 - 🚀 **Hiệu năng cao & Native Wayland**: Tận dụng `LayerShellQt` (`wlr-layer-shell-v1`) đưa trang web vào `LayerBottom` (ngay trên hình nền và dưới tất cả các cửa sổ).
 - 🔌 **Hotplug Support**: Tự động nhận diện khi cắm hoặc rút dây màn hình HDMI.
-- ⚙️ **Quản lý tiện lợi**: Tích hợp sẵn `systemd --user` service và file cấu hình JSON đơn giản.
+- ⚙️ **Quản lý tiện lợi**: Tích hợp sẵn `systemd --user` service và IPC socket điều khiển nhanh.
+
+---
+
+## ⌨️ Phím tắt & Lệnh điều khiển (Controls)
+
+| Thao tác | Phím tắt / Lệnh | Mô tả |
+| :--- | :--- | :--- |
+| **Bật / Tắt Tương tác** | `SUPER + ALT + W` | Lật trạng thái nhận chuột trên màn hình HTML wallpaper |
+| **CLI Toggle** | `omarchy-html-wallpaper toggle` | Lệnh tương đương phím tắt |
+| **CLI Status** | `omarchy-html-wallpaper status` | Xem trạng thái các màn hình dạng JSON |
+| **CLI Reload** | `omarchy-html-wallpaper reload` | Nạp lại file `html-backgrounds.json` |
 
 ---
 
 ## 📦 Cài đặt (Installation)
 
-### 1. Yêu cầu hệ thống:
-- Hệ điều hành: Arch Linux / Omarchy
-- Gói đã cài: `qt6-webengine`, `layer-shell-qt`, `qmake6`, `g++`, `make`
-
-### 2. Thực thi cài đặt tự động:
-Chạy script cài đặt kèm theo repo:
 ```bash
-git clone https://github.com/your-username/omarchy-html-wallpaper.git # hoặc thư mục hiện tại
+git clone https://github.com/vohoangtu/omarchy-html-wallpaper.git
 cd omarchy-html-wallpaper
 ./install.sh
-```
-
-Script sẽ tự động:
-1. Biên dịch binary `omarchy-html-wallpaper`.
-2. Cài đặt vào `~/.local/bin/`.
-3. Tạo sẵn cấu hình mẫu và trang HTML tại `~/.config/omarchy/`.
-4. Kích hoạt dịch vụ `systemd --user`.
-
----
-
-## 🚀 Sử dụng & Cấu hình (Usage)
-
-Cấu hình màn hình tại `~/.config/omarchy/html-backgrounds.json`:
-```json
-{
-  "monitors": {
-    "HDMI-A-1": {
-      "url": "file:///home/tuzy/.config/omarchy/wallpapers/hdmi.html"
-    }
-  }
-}
-```
-
-Sau khi sửa file HTML hoặc file cấu hình, chỉ cần chạy:
-```bash
-systemctl --user restart omarchy-html-wallpaper
 ```
 
 ---
 
 ## 📚 Tài liệu chi tiết (Documentation)
 
-- 📖 [Tài liệu Kiến trúc & Lập trình (docs/ARCHITECTURE.md)](docs/ARCHITECTURE.md): Phân tích chi tiết về Wayland Layer Shell, QtWebEngine, Input Masking và vòng đời monitor.
-- 📝 [Hướng dẫn sử dụng & Tùy biến (docs/USER_GUIDE.md)](docs/USER_GUIDE.md): Hướng dẫn thiết kế HTML wallpaper tối ưu và các lệnh quản lý dịch vụ.
+- 📖 [Tài liệu Kiến trúc & Lập trình (docs/ARCHITECTURE.md)](docs/ARCHITECTURE.md): Phân tích chi tiết về Wayland Layer Shell, QtWebEngine, Dynamic Input Masking và IPC.
+- 📝 [Hướng dẫn sử dụng & Tùy biến (docs/USER_GUIDE.md)](docs/USER_GUIDE.md): Hướng dẫn cấu hình vùng chọn tọa độ và thiết kế web wallpaper.
 
 ---
 

@@ -1,4 +1,4 @@
-QT += gui qml quick webenginequick
+QT += gui qml quick webenginequick network
 CONFIG += c++17
 LIBS += -lLayerShellQtInterface
 
