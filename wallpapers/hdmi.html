@@ -205,6 +205,7 @@
       val.textContent = count;
       btn.style.transform = 'scale(1.1)';
       setTimeout(() => btn.style.transform = '', 150);
+      console.log('Button clicked! New count:', count);
     });
 
     // Quick Note Auto-save to LocalStorage
@@ -212,6 +213,7 @@
     note.value = localStorage.getItem('omarchy_quick_note') || '';
     note.addEventListener('input', (e) => {
       localStorage.setItem('omarchy_quick_note', e.target.value);
+      console.log('Note updated:', e.target.value);
     });
 
     // Ambient Particles

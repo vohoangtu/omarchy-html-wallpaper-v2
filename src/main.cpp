@@ -13,9 +13,12 @@
 #include <QMap>
 #include <QVector>
 #include <QRect>
+#include <QRegion>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QProcess>
+#include <QMouseEvent>
+#include <QKeyEvent>
 #include <iostream>
 
 static QString getSocketPath() {
@@ -41,6 +44,17 @@ public:
         connect(qApp, &QGuiApplication::screenRemoved, this, &WallpaperManager::onScreenRemoved);
         setupScreens();
         setupIpcServer();
+    }
+
+    bool eventFilter(QObject *watched, QEvent *event) override {
+        if (event->type() == QEvent::MouseButtonPress) {
+            QMouseEvent *me = static_cast<QMouseEvent*>(event);
+            qDebug() << "[omarchy-html-wallpaper] MousePress at:" << me->pos() << "button:" << me->button();
+        } else if (event->type() == QEvent::MouseButtonRelease) {
+            QMouseEvent *me = static_cast<QMouseEvent*>(event);
+            qDebug() << "[omarchy-html-wallpaper] MouseRelease at:" << me->pos();
+        }
+        return QObject::eventFilter(watched, event);
     }
 
     void loadConfig() {
@@ -101,10 +115,12 @@ public:
         qDebug() << "[omarchy-html-wallpaper] Initializing wallpaper for screen:" << name << "URL:" << url;
 
         QQuickView *view = new QQuickView();
+        view->setResizeMode(QQuickView::SizeRootObjectToView);
         view->setScreen(screen);
         view->rootContext()->setContextProperty("wallpaperUrl", url);
         view->setSource(QUrl("qrc:/wallpaper.qml"));
         view->setColor(QColor(Qt::transparent));
+        view->installEventFilter(this);
 
         // Configure LayerShellQt on LayerBottom (above static wallpaper, below windows)
         LayerShellQt::Window *lsw = LayerShellQt::Window::get(view);
@@ -124,6 +140,9 @@ public:
         view->show();
         m_views[name] = view;
 
+        connect(view, &QWindow::widthChanged, this, [this, name]() { applyInteraction(name); });
+        connect(view, &QWindow::heightChanged, this, [this, name]() { applyInteraction(name); });
+
         // Apply input masking & keyboard interactivity based on config
         applyInteraction(name);
     }
@@ -136,15 +155,29 @@ public:
         const MonitorConfig &cfg = m_configs[screenName];
         LayerShellQt::Window *lsw = LayerShellQt::Window::get(view);
 
+        QScreen *screen = view->screen();
+        int screenW = 1080;
+        int screenH = 1920;
+        if (screen) {
+            screenW = screen->geometry().width();
+            screenH = screen->geometry().height();
+        }
+        int w = qMax(view->width(), screenW);
+        int h = qMax(view->height(), screenH);
+
         if (!cfg.interactive) {
-            // Mode 1: Passthrough (Mask is completely empty -> mouse clicks pass through 100%)
-            view->setMask(QRegion());
+            // Mode 1: Passthrough
+            // In QtWayland, an empty QRegion() resets wl_surface_set_input_region(NULL),
+            // which tells Wayland that the ENTIRE surface accepts input.
+            // Setting an offscreen 1x1 region ensures Wayland receives a valid wl_region
+            // with 0 intersection on screen, granting 100% click passthrough.
+            view->setMask(QRegion(QRect(-10, -10, 1, 1)));
             if (lsw) {
                 lsw->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
             }
             qDebug() << "[omarchy-html-wallpaper] Interaction on" << screenName << "set to: PASSTHROUGH (off)";
         } else {
-            // Mode 2 & 3: Interactive (either custom regions or full screen)
+            // Mode 2 & 3: Interactive
             if (!cfg.regions.isEmpty()) {
                 // Selective Region Masking: only specified bounding boxes receive mouse events
                 QRegion selectiveMask;
@@ -156,10 +189,10 @@ public:
                          << "set to: SELECTIVE REGIONS (" << cfg.regions.size() << "regions)";
             } else {
                 // Full Screen Interactive: entire desktop receives clicks for the web app
-                QScreen *screen = view->screen();
-                QSize sz = screen ? screen->size() : QSize(3840, 2160);
-                view->setMask(QRegion(0, 0, sz.width(), sz.height()));
-                qDebug() << "[omarchy-html-wallpaper] Interaction on" << screenName << "set to: FULL INTERACTIVE";
+                int maxDim = qMax(w, h);
+                view->setMask(QRegion(0, 0, maxDim, maxDim));
+                qDebug() << "[omarchy-html-wallpaper] Interaction on" << screenName
+                         << "set to: FULL INTERACTIVE (mask:" << maxDim << "x" << maxDim << ")";
             }
 
             if (lsw) {
@@ -186,6 +219,10 @@ public:
         bool nextState = !m_configs[screenName].interactive;
         m_configs[screenName].interactive = nextState;
         applyInteraction(screenName);
+
+        if (nextState && m_views.contains(screenName)) {
+            m_views[screenName]->requestActivate();
+        }
 
         QString statusText = nextState ? "Tương tác: BẬT (Interactive ON)" : "Tương tác: TẮT (Passthrough)";
         QProcess::startDetached("notify-send", {
