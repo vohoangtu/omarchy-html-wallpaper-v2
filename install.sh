@@ -29,7 +29,14 @@ make -C build -j"$(nproc)"
 # 3. Cài đặt binary
 echo "[3/5] Cài đặt file thực thi vào $INSTALL_BIN_DIR..."
 mkdir -p "$INSTALL_BIN_DIR"
-install -m 755 "$SCRIPT_DIR/bin/$BIN_NAME" "$INSTALL_BIN_DIR/$BIN_NAME"
+if [[ -f "$SCRIPT_DIR/bin/$BIN_NAME" ]]; then
+    install -m 755 "$SCRIPT_DIR/bin/$BIN_NAME" "$INSTALL_BIN_DIR/$BIN_NAME"
+elif [[ -f "$SCRIPT_DIR/build/bin/$BIN_NAME" ]]; then
+    install -m 755 "$SCRIPT_DIR/build/bin/$BIN_NAME" "$INSTALL_BIN_DIR/$BIN_NAME"
+else
+    echo "Lỗi: Không tìm thấy file thực thi sau khi biên dịch." >&2
+    exit 1
+fi
 
 # 4. Thiết lập thư mục cấu hình và wallpaper mẫu
 echo "[4/5] Khởi tạo cấu hình tại $CONFIG_DIR..."

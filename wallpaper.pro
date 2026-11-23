@@ -6,4 +6,4 @@ SOURCES += src/main.cpp
 RESOURCES += src/qml.qrc
 
 TARGET = omarchy-html-wallpaper
-DESTDIR = bin
+DESTDIR = $$PWD/bin
