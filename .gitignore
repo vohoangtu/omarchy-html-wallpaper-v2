@@ -1,0 +1,16 @@
+# Build artifacts
+build/
+bin/
+*.o
+*.moc
+moc_*
+qrc_*
+.qmake.stash
+Makefile
+
+# Temporary/editor files
+.DS_Store
+*~
+*.swp
+.vscode/
+.idea/

@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="wallpaper.qml">wallpaper.qml</file>
+    </qresource>
+</RCC>
