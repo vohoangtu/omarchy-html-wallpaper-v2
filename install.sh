@@ -46,9 +46,34 @@ if [[ ! -f "$CONFIG_DIR/html-backgrounds.json" ]]; then
     echo "  -> Đã tạo $CONFIG_DIR/html-backgrounds.json"
 fi
 
-if [[ ! -f "$WALLPAPERS_DIR/hdmi.html" ]]; then
-    cp "$SCRIPT_DIR/wallpapers/hdmi.html" "$WALLPAPERS_DIR/hdmi.html"
-    echo "  -> Đã tạo wallpaper mẫu tại $WALLPAPERS_DIR/hdmi.html"
+sample="$WALLPAPERS_DIR/hdmi.html"
+sample_marker="$WALLPAPERS_DIR/.hdmi-bundled.sha256"
+# Checksum of the bundled sample before the layout editor was added.
+legacy_sample_hash="3217355cd7c1a3ce8736b316b282f7c7a2ec93f37fca55b563661d672c7f5af1"
+installed_hash=""
+if [[ -f "$sample" ]]; then
+    read -r installed_hash _ < <(sha256sum "$sample")
+fi
+previous_hash=""
+if [[ -f "$sample_marker" ]]; then
+    read -r previous_hash < "$sample_marker"
+fi
+read -r bundled_hash _ < <(sha256sum "$SCRIPT_DIR/wallpapers/hdmi.html")
+if [[ ! -e "$sample" && ! -L "$sample" ]] ||
+    [[ -n "$installed_hash" && ! -L "$sample" &&
+       ( "$installed_hash" == "$legacy_sample_hash" || "$installed_hash" == "$previous_hash" ||
+         "$installed_hash" == "$bundled_hash" ) ]]; then
+    mkdir -p "$WALLPAPERS_DIR/widgets/built-in"
+    install -m 644 "$SCRIPT_DIR/wallpapers/effects.js" "$WALLPAPERS_DIR/effects.js"
+    install -m 644 "$SCRIPT_DIR/wallpapers/widgets/built-in/"* "$WALLPAPERS_DIR/widgets/built-in/"
+    if [[ ! -e "$WALLPAPERS_DIR/widgets/custom.js" && ! -L "$WALLPAPERS_DIR/widgets/custom.js" ]]; then
+        install -m 644 "$SCRIPT_DIR/wallpapers/widgets/custom.js" "$WALLPAPERS_DIR/widgets/custom.js"
+    fi
+    if [[ "$installed_hash" != "$bundled_hash" ]]; then
+        install -m 644 "$SCRIPT_DIR/wallpapers/hdmi.html" "$sample"
+        echo "  -> Đã cập nhật wallpaper mẫu tại $sample"
+    fi
+    printf '%s\n' "$bundled_hash" > "$sample_marker"
 fi
 
 # 5. Cài đặt và khởi chạy Systemd User Service
@@ -57,7 +82,8 @@ mkdir -p "$SYSTEMD_USER_DIR"
 cp "$SCRIPT_DIR/service/$BIN_NAME.service" "$SYSTEMD_USER_DIR/$BIN_NAME.service"
 
 systemctl --user daemon-reload
-systemctl --user enable --now "$BIN_NAME.service"
+systemctl --user enable "$BIN_NAME.service"
+systemctl --user restart "$BIN_NAME.service"
 
 echo ""
 echo "=== Cài đặt hoàn tất thành công! ==="

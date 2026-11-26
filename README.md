@@ -15,6 +15,8 @@ Một công cụ hiển thị hình nền định dạng HTML độc lập cho t
   - **Tương tác theo vùng (Selective Region Masking)**: Hỗ trợ chỉ định tọa độ các ô widget nhận chuột trong file JSON, các vùng còn lại vẫn là desktop.
   - **Bàn phím thông minh (`OnDemand`)**: Tự động nhận phím khi bấm vào ô input và trả lại phím cho hệ thống khi click ra ngoài.
 - 🚀 **Hiệu năng cao & Native Wayland**: Tận dụng `LayerShellQt` (`wlr-layer-shell-v1`) đưa trang web vào `LayerBottom` (ngay trên hình nền và dưới tất cả các cửa sổ).
+- 🎛️ **Giao diện và widget**: Chuyển nhanh giữa các giao diện đã lưu, thêm hoặc ẩn widget, kéo thả và tự sắp xếp trên wallpaper mẫu.
+- 📊 **Tình trạng máy tính**: Xem mức sử dụng CPU, RAM, phân vùng hệ thống và nhiệt độ CPU trong các widget cập nhật tự động.
 - 🔌 **Hotplug Support**: Tự động nhận diện khi cắm hoặc rút dây màn hình HDMI.
 - ⚙️ **Quản lý tiện lợi**: Tích hợp sẵn `systemd --user` service và IPC socket điều khiển nhanh.
 
@@ -26,6 +28,7 @@ Một công cụ hiển thị hình nền định dạng HTML độc lập cho t
 | :--- | :--- | :--- |
 | **Bật / Tắt Tương tác** | `SUPER + ALT + W` | Lật trạng thái nhận chuột trên màn hình HTML wallpaper |
 | **CLI Toggle** | `omarchy-html-wallpaper toggle` | Lệnh tương đương phím tắt |
+| **Chỉnh sửa bố cục** | `omarchy-html-wallpaper edit HDMI-A-1` | Bật tương tác toàn màn hình để mở **Chỉnh sửa** trên wallpaper |
 | **CLI Status** | `omarchy-html-wallpaper status` | Xem trạng thái các màn hình dạng JSON |
 | **CLI Reload** | `omarchy-html-wallpaper reload` | Nạp lại file `html-backgrounds.json` |
 
@@ -34,7 +37,7 @@ Một công cụ hiển thị hình nền định dạng HTML độc lập cho t
 ## 📦 Cài đặt (Installation)
 
 ```bash
-git clone https://github.com/vohoangtu/omarchy-html-wallpaper.git
+git clone https://github.com/vohoangtu/omarchy-html-wallpaper-v2.git omarchy-html-wallpaper
 cd omarchy-html-wallpaper
 ./install.sh
 ```

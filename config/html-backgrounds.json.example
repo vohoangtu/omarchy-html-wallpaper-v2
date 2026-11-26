@@ -1,7 +1,7 @@
 {
   "monitors": {
     "HDMI-A-1": {
-      "url": "file:///home/tuzy/.config/omarchy/wallpapers/hdmi.html",
+      "url": "~/.config/omarchy/wallpapers/hdmi.html",
       "interactive": false,
       "regions": []
     }

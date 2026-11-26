@@ -5,9 +5,18 @@ Item {
     id: root
     focus: true
 
+    function publishSystemStats(snapshot) {
+        if (webview.loading || webview.url.toString() !== wallpaperUrl.toString())
+            return
+
+        webview.runJavaScript("window.dispatchEvent(new CustomEvent('omarchy-system-stats', { detail: "
+                              + snapshot + " }));")
+    }
+
     WebEngineView {
         id: webview
         anchors.fill: parent
+        profile: wallpaperProfile
         url: wallpaperUrl
         backgroundColor: "transparent"
         focus: true

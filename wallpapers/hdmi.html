@@ -2,279 +2,866 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Omarchy HDMI Wallpaper</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Omarchy HTML Wallpaper</title>
+  <link rel="stylesheet" href="widgets/built-in/widgets.css">
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      user-select: none;
+    :root {
+      color-scheme: dark;
+      --background: #080e1a;
+      --glow: #182c47;
+      --surface: #111c2e;
+      --line: #33455f;
+      --ink: #eff5ff;
+      --muted: #adbed4;
+      --accent: #8ccbff;
+      --particle-color: #8ccbff;
+      font: 16px/1.4 system-ui, sans-serif;
     }
+    :root[data-theme="forest"] {
+      --background: #081611;
+      --glow: #1d3c30;
+      --surface: #13271f;
+      --line: #365648;
+      --ink: #edf9f0;
+      --muted: #accbb8;
+      --accent: #9ce5b5;
+      --particle-color: #9ce5b5;
+    }
+    :root[data-theme="dusk"] {
+      --background: #1a101b;
+      --glow: #57323b;
+      --surface: #301f2b;
+      --line: #664554;
+      --ink: #fff2f2;
+      --muted: #e0bfc3;
+      --accent: #ffc0a1;
+      --particle-color: #ffc0a1;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body {
-      background: radial-gradient(circle at 50% 50%, #111827 0%, #030712 100%);
-      color: #f3f4f6;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      overflow: hidden;
-      width: 100vw;
+      margin: 0;
       height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
+      overflow: hidden;
+      color: var(--ink);
     }
-    canvas#particles {
-      position: absolute;
-      top: 0;
-      left: 0;
+    #wallpaper-background, #particles {
+      position: fixed;
+      inset: 0;
       width: 100%;
       height: 100%;
-      z-index: 1;
       pointer-events: none;
     }
-    .container {
+    #wallpaper-background {
+      background: radial-gradient(ellipse at 35% 25%, var(--effect-glow, var(--glow)), var(--effect-color, var(--background)) 70%);
+    }
+    #wallpaper-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    button, select, input, textarea {
+      font: inherit;
+      color: var(--ink);
+      background: var(--background);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: .5rem .7rem;
+      min-width: 0;
+    }
+    button, select { cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button:disabled { cursor: default; opacity: .55; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button[aria-expanded="true"], .primary {
+      color: var(--background);
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 650;
+    }
+    .shell {
       position: relative;
-      z-index: 2;
-      text-align: center;
-      padding: 2.5rem 4rem;
-      background: rgba(17, 24, 39, 0.45);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 2rem;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.1);
-      transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-    .container:hover {
-      border-color: rgba(56, 189, 248, 0.3);
-      transform: translateY(-2px);
-    }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      letter-spacing: 0.2em;
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      padding: 0.35rem 1rem;
-      border-radius: 9999px;
-      margin-bottom: 1.5rem;
-      font-weight: 600;
-    }
-    .badge .dot {
-      width: 6px;
-      height: 6px;
-      background: #38bdf8;
-      border-radius: 50%;
-      box-shadow: 0 0 8px #38bdf8;
-      animation: pulse 2s infinite ease-in-out;
-    }
-    .clock {
-      font-size: 6rem;
-      font-weight: 200;
-      letter-spacing: -0.04em;
-      line-height: 1;
-      color: #ffffff;
-      text-shadow: 0 0 30px rgba(56, 189, 248, 0.25);
-      font-variant-numeric: tabular-nums;
-      margin-bottom: 0.5rem;
-    }
-    .seconds {
-      font-size: 2.5rem;
-      font-weight: 300;
-      color: #94a3b8;
-      margin-left: 0.2rem;
-    }
-    .date {
-      font-size: 1.25rem;
-      color: #94a3b8;
-      font-weight: 400;
-      letter-spacing: 0.05em;
-    }
-    .interactive-widget {
-      margin-top: 1.5rem;
+      height: 100%;
       display: flex;
-      gap: 0.75rem;
-      justify-content: center;
-      align-items: center;
+      flex-direction: column;
+      padding: clamp(8px, 2vw, 28px);
+      gap: .75rem;
     }
-    .interactive-btn {
-      background: rgba(56, 189, 248, 0.15);
-      color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      padding: 0.5rem 1.25rem;
-      border-radius: 0.75rem;
-      font-size: 0.9rem;
-      font-weight: 500;
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .55rem;
+      align-self: flex-end;
+      font-size: .875rem;
+    }
+    .layout-picker { position: relative; z-index: 2; }
+    .layout-picker summary {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      min-width: 0;
+      max-width: min(42vw, 220px);
+      padding: .5rem .7rem;
+      color: var(--ink);
+      background: var(--background);
+      border: 1px solid var(--line);
+      border-radius: 8px;
       cursor: pointer;
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
+      list-style: none;
     }
-    .interactive-btn:hover {
-      background: rgba(56, 189, 248, 0.3);
-      border-color: #38bdf8;
-      transform: scale(1.05);
-      box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+    .layout-picker summary::-webkit-details-marker { display: none; }
+    .layout-picker summary::after { content: '▾'; color: var(--muted); }
+    .layout-picker summary:hover, .layout-picker[open] summary { border-color: var(--accent); }
+    #layout-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .layout-options {
+      position: absolute;
+      inset: calc(100% + .3rem) 0 auto auto;
+      width: max-content;
+      min-width: 100%;
+      max-width: min(60vw, 270px);
+      max-height: min(50vh, 320px);
+      margin: 0;
+      padding: .25rem;
+      overflow: auto;
+      list-style: none;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: 0 10px 25px #0006;
     }
-    .interactive-btn:active {
-      transform: scale(0.98);
+    .layout-options button {
+      width: 100%;
+      border-color: transparent;
+      background: transparent;
+      text-align: left;
+      overflow-wrap: anywhere;
     }
-    .interactive-input {
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #f8fafc;
-      padding: 0.5rem 1rem;
-      border-radius: 0.75rem;
-      font-size: 0.9rem;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-    .interactive-input:focus {
-      border-color: #38bdf8;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
-    }
-    .footer {
-      margin-top: 1.8rem;
+    .layout-options button:hover { border-color: var(--line); }
+    .layout-options button[aria-current="true"] { color: var(--accent); }
+    .workspace {
       display: flex;
-      justify-content: center;
-      gap: 1.5rem;
-      font-size: 0.8rem;
-      color: #64748b;
-      letter-spacing: 0.08em;
+      flex: 1;
+      min-height: 0;
+      gap: .75rem;
     }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
+    .stage {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      container-type: size;
+    }
+    .stage.auto {
+      display: flex;
+      flex-wrap: wrap;
+      align-content: safe center;
+      justify-content: center;
+      gap: .875rem;
+      overflow: auto;
+    }
+    .editing .stage {
+      border-radius: 12px;
+      outline: 1px dashed var(--line);
+      background: color-mix(in srgb, var(--particle-color) 4%, transparent);
+    }
+    .editing .stage:not(.auto) { overflow: hidden; }
+    .card {
+      width: min(100%, clamp(210px, 32cqw, 360px));
+      height: clamp(108px, 27cqh, 166px);
+      padding: clamp(.65rem, 2cqw, 1.25rem);
+      display: flex;
+      flex-flow: column;
+      justify-content: center;
+      gap: .45rem;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      box-shadow: 0 12px 25px #0003;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .stage:not(.auto) .card {
+      position: absolute;
+      height: min(100%, clamp(108px, 27cqh, 166px));
+    }
+    .card.moving { z-index: 1; border-color: var(--accent); }
+    .caption, #layout-label, .hint { color: var(--muted); }
+    .caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .35rem;
+      margin: 0;
+      font-size: .8rem;
+      font-weight: 600;
+      letter-spacing: .055em;
+    }
+    .handle {
+      display: none;
+      padding: 0 .4rem;
+      color: var(--accent);
+      cursor: grab;
+      touch-action: none;
+    }
+    .editing .handle { display: inline-block; }
+    .moving .handle { cursor: grabbing; }
+    .widget-content { display: contents; }
+    .panel {
+      width: clamp(228px, 24vw, 312px);
+      align-self: flex-start;
+      max-height: 100%;
+      overflow: auto;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: .9rem;
+      font-size: .875rem;
+    }
+    .panel h1, .panel p { margin: 0; }
+    .panel h1 { font-size: 1rem; }
+    .panel h2 { margin: 0; font: inherit; font-weight: 650; }
+    #image-name { overflow-wrap: anywhere; }
+    .panel > section {
+      display: grid;
+      gap: .6rem;
+      padding-block: .85rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .panel > section:last-of-type { border: 0; padding-bottom: 0; }
+    .field { display: grid; gap: .28rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .widgets { display: grid; gap: .4rem; }
+    .widgets label { display: flex; align-items: center; gap: .45rem; cursor: pointer; }
+    .effects summary { cursor: pointer; font-weight: 650; }
+    .effect-fields { display: grid; gap: .6rem; margin-top: .65rem; }
+    .effect-field {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: .25rem .5rem;
+      align-items: center;
+    }
+    .effect-field input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; padding: 0; accent-color: var(--accent); }
+    .effect-field output { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .effect-color { display: grid; gap: .35rem; }
+    .effect-color-entry { display: flex; align-items: center; gap: .45rem; }
+    .effect-color-entry input { width: 7.2em; font-family: ui-monospace, monospace; }
+    .effect-color-entry input[aria-invalid="true"] { border-color: #ff8888; }
+    .effect-swatches { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .effect-swatch, .effect-color-preview {
+      width: 1.65rem;
+      height: 1.65rem;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: var(--swatch);
+      padding: 0;
+      flex: none;
+    }
+    .effect-swatch[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+    input[type="checkbox"] { accent-color: var(--accent); }
+    .hint { font-size: .8rem; }
+    #storage-warning { color: var(--accent); margin: 0; align-self: flex-end; font-size: .8rem; }
+    dialog {
+      max-width: min(360px, 92vw);
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1rem;
+    }
+    dialog::backdrop { background: #0008; }
+    @media (max-width: 650px) {
+      .workspace { flex-direction: column; }
+      .panel { width: 100%; max-height: 48%; }
+    }
+    @media (max-height: 390px) and (min-width: 480px) {
+      .workspace { flex-direction: row; }
+      .panel { width: 228px; max-height: 100%; }
     }
   </style>
 </head>
 <body>
-  <canvas id="particles"></canvas>
-  <div class="container">
-    <div class="badge">
-      <span class="dot"></span>
-      <span>HDMI-A-1 • HTML WORKSPACE</span>
-    </div>
-    <div class="clock" id="clock">00:00<span class="seconds" id="seconds">:00</span></div>
-    <div class="date" id="date">Đang tải ngày...</div>
-    
-    <div class="interactive-widget">
-      <button class="interactive-btn" id="clickCounter">
-        <span>✨ Bấm thử:</span>
-        <strong id="counterValue">0</strong>
-      </button>
-      <input type="text" class="interactive-input" placeholder="Ghi chú nhanh..." id="quickNote" />
-    </div>
-
-    <div class="footer">
-      <span>OMARCHY LINUX</span>
-      <span>•</span>
-      <span>WAYLAND HYPRLAND</span>
-    </div>
+  <div id="wallpaper-background" aria-hidden="true">
+    <img id="wallpaper-image" alt="" hidden>
   </div>
-
+  <canvas id="particles" aria-hidden="true"></canvas>
+  <main class="shell">
+    <header class="toolbar">
+      <span id="layout-label">Giao diện</span>
+      <details class="layout-picker" id="layout">
+        <summary id="layout-toggle" aria-labelledby="layout-label layout-current"><span id="layout-current"></span></summary>
+        <ul class="layout-options" id="layout-options"></ul>
+      </details>
+      <button id="edit" type="button" aria-expanded="false" aria-controls="editor">Chỉnh sửa</button>
+    </header>
+    <div class="workspace" id="workspace">
+      <div class="stage auto" id="stage" aria-label="Bố cục widget"></div>
+      <aside class="panel" id="editor" aria-labelledby="editor-title" hidden>
+        <h1 id="editor-title">Chỉnh sửa giao diện</h1>
+        <section aria-label="Quản lý giao diện">
+          <form id="rename" class="field">
+            <label for="layout-name">Tên giao diện</label>
+            <input id="layout-name" maxlength="48" required>
+            <div class="actions">
+              <button type="submit">Đổi tên</button>
+              <button id="duplicate" type="button">Tạo bản sao</button>
+              <button id="delete" type="button">Xóa</button>
+            </div>
+          </form>
+          <label class="field" for="theme">Bảng màu giao diện
+            <select id="theme">
+              <option value="night">Đêm xanh</option>
+              <option value="forest">Rừng đêm</option>
+              <option value="dusk">Hoàng hôn</option>
+            </select>
+          </label>
+        </section>
+        <section aria-labelledby="image-label">
+          <h2 id="image-label">Ảnh nền</h2>
+          <div class="actions">
+            <button id="choose-image" type="button">Chọn ảnh…</button>
+            <button id="remove-image" type="button" hidden>Bỏ ảnh</button>
+          </div>
+          <input id="image-file" type="file" accept="image/*" hidden>
+          <p class="hint" id="image-name" hidden></p>
+          <p class="hint" id="image-status" role="status" hidden></p>
+        </section>
+        <section aria-label="Hiệu ứng">
+          <details class="effects" id="effects">
+            <summary>Hiệu ứng</summary>
+            <div class="effect-fields">
+              <div class="effect-color" data-color-setting="backgroundColor">
+                <label for="effect-background-color">Màu nền</label>
+                <div class="effect-color-entry">
+                  <span class="effect-color-preview" aria-hidden="true"></span>
+                  <input type="text" id="effect-background-color" placeholder="#RRGGBB" maxlength="7" spellcheck="false"
+                         autocomplete="off" aria-describedby="background-color-error">
+                </div>
+                <p class="hint" id="background-color-error" role="status" hidden>Nhập mã màu gồm 6 ký tự hex.</p>
+                <div class="effect-swatches" role="group" aria-label="Màu nền có sẵn"></div>
+              </div>
+              <div class="effect-field">
+                <label for="effect-background-opacity">Độ trong suốt nền</label>
+                <output for="effect-background-opacity" data-value="backgroundTransparency"></output>
+                <input type="range" id="effect-background-opacity" data-setting="backgroundTransparency" min="0" max="100">
+              </div>
+              <label><input type="checkbox" data-setting="particlesEnabled"> Đốm sáng</label>
+              <div class="effect-fields" id="particle-controls">
+                <div class="effect-color" data-color-setting="particleColor">
+                  <label for="effect-particle-color">Màu đốm sáng</label>
+                  <div class="effect-color-entry">
+                    <span class="effect-color-preview" aria-hidden="true"></span>
+                    <input type="text" id="effect-particle-color" placeholder="#RRGGBB" maxlength="7" spellcheck="false"
+                           autocomplete="off" aria-describedby="particle-color-error">
+                  </div>
+                  <p class="hint" id="particle-color-error" role="status" hidden>Nhập mã màu gồm 6 ký tự hex.</p>
+                  <div class="effect-swatches" role="group" aria-label="Màu đốm sáng có sẵn"></div>
+                </div>
+                <div class="effect-field">
+                  <label for="effect-particle-count">Số lượng</label>
+                  <output for="effect-particle-count" data-value="particleCount"></output>
+                  <input type="range" id="effect-particle-count" data-setting="particleCount" min="1" max="150">
+                </div>
+                <div class="effect-field">
+                  <label for="effect-particle-size">Kích thước</label>
+                  <output for="effect-particle-size" data-value="particleSize"></output>
+                  <input type="range" id="effect-particle-size" data-setting="particleSize" min="1" max="8" step="0.5">
+                </div>
+                <div class="effect-field">
+                  <label for="effect-particle-speed">Tốc độ</label>
+                  <output for="effect-particle-speed" data-value="particleSpeed"></output>
+                  <input type="range" id="effect-particle-speed" data-setting="particleSpeed" min="0" max="90">
+                </div>
+                <div class="effect-field">
+                  <label for="effect-particle-opacity">Độ trong suốt đốm sáng</label>
+                  <output for="effect-particle-opacity" data-value="particleTransparency"></output>
+                  <input type="range" id="effect-particle-opacity" data-setting="particleTransparency" min="0" max="100">
+                </div>
+                <div class="effect-field">
+                  <label for="effect-particle-glow">Quầng sáng</label>
+                  <output for="effect-particle-glow" data-value="particleGlow"></output>
+                  <input type="range" id="effect-particle-glow" data-setting="particleGlow" min="0" max="100">
+                </div>
+                <div class="effect-field">
+                  <label for="effect-particle-blink">Nhấp nháy</label>
+                  <output for="effect-particle-blink" data-value="particleBlink"></output>
+                  <input type="range" id="effect-particle-blink" data-setting="particleBlink" min="0" max="100">
+                </div>
+              </div>
+              <div class="actions"><button id="reset-effects" type="button">Đặt lại hiệu ứng</button></div>
+            </div>
+          </details>
+        </section>
+        <section aria-label="Widget">
+          <div class="widgets" id="widget-controls"></div>
+          <div class="actions"><button id="auto" type="button">Tự sắp xếp</button></div>
+          <p class="hint" id="layout-help">Kéo tay nắm ⠿ hoặc dùng phím mũi tên để di chuyển widget.</p>
+          <p class="hint" id="layout-mode" role="status"></p>
+        </section>
+      </aside>
+    </div>
+    <p id="storage-warning" role="status" hidden>Không thể lưu thay đổi trên thiết bị này.</p>
+  </main>
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">Xóa giao diện này?</h2>
+    <p id="delete-name"></p>
+    <form method="dialog" class="actions" id="confirm-delete">
+      <button value="cancel" autofocus>Hủy</button>
+      <button value="delete" class="primary">Xóa giao diện</button>
+    </form>
+  </dialog>
+  <script src="widgets/built-in/registry.js"></script>
+  <script src="widgets/built-in/clock.js"></script>
+  <script src="widgets/built-in/note.js"></script>
+  <script src="widgets/built-in/counter.js"></script>
+  <script src="widgets/built-in/system.js"></script>
+  <script src="widgets/custom.js"></script>
+  <script src="effects.js"></script>
   <script>
-    // Live Clock Update
-    function updateClock() {
-      const now = new Date();
-      const hours = String(now.getHours()).padStart(2, '0');
-      const minutes = String(now.getMinutes()).padStart(2, '0');
-      const seconds = String(now.getSeconds()).padStart(2, '0');
-      
-      const clockEl = document.getElementById('clock');
-      clockEl.childNodes[0].nodeValue = `${hours}:${minutes}`;
-      document.getElementById('seconds').textContent = `:${seconds}`;
+    const byId = id => document.getElementById(id);
+    const stage = byId('stage');
+    const layoutPicker = byId('layout');
+    const layoutToggle = byId('layout-toggle');
+    const layoutCurrent = byId('layout-current');
+    const layoutOptions = byId('layout-options');
+    const nameInput = byId('layout-name');
+    const theme = byId('theme');
+    const editor = byId('editor');
+    const editButton = byId('edit');
+    const deleteDialog = byId('delete-dialog');
+    const imageFile = byId('image-file');
+    const imageElement = byId('wallpaper-image');
+    const storageKey = 'omarchy_wallpaper_layouts_v1';
+    const defaultWidgets = ['clock', 'note', 'counter'];
+    const clamp = value => Math.max(0, Math.min(1, value));
 
-      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-      document.getElementById('date').textContent = now.toLocaleDateString('vi-VN', options);
+    function readStorage(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        byId('storage-warning').hidden = false;
+        return null;
+      }
     }
-    setInterval(updateClock, 1000);
-    updateClock();
 
-    // Interactive Button Click Test
-    let count = 0;
-    const btn = document.getElementById('clickCounter');
-    const val = document.getElementById('counterValue');
-    btn.addEventListener('click', () => {
-      count++;
-      val.textContent = count;
-      btn.style.transform = 'scale(1.1)';
-      setTimeout(() => btn.style.transform = '', 150);
-      console.log('Button clicked! New count:', count);
+    function writeStorage(key, value) {
+      try {
+        localStorage.setItem(key, value);
+        return true;
+      } catch {
+        byId('storage-warning').hidden = false;
+        return false;
+      }
+    }
+
+    const { cards, toggles } = WallpaperWidgets.mount(stage, byId('widget-controls'), {
+      readStorage,
+      writeStorage
     });
 
-    // Quick Note Auto-save to LocalStorage
-    const note = document.getElementById('quickNote');
-    note.value = localStorage.getItem('omarchy_quick_note') || '';
-    note.addEventListener('input', (e) => {
-      localStorage.setItem('omarchy_quick_note', e.target.value);
-      console.log('Note updated:', e.target.value);
+    function loadLayouts() {
+      try {
+        const saved = JSON.parse(readStorage(storageKey));
+        if (Array.isArray(saved?.layouts)) {
+          const seen = new Set();
+          const layouts = saved.layouts.flatMap(layout => {
+            if (!Number.isSafeInteger(layout?.id) || seen.has(layout.id) ||
+                typeof layout.name !== 'string' || !layout.name.trim()) return [];
+            seen.add(layout.id);
+            const positions = Object.fromEntries(Object.entries(layout.positions ?? {}).flatMap(([id, position]) =>
+              Number.isFinite(position?.x) && Number.isFinite(position?.y)
+                ? [[id, { x: clamp(position.x), y: clamp(position.y) }]]
+                : []
+            ));
+            return [{
+              id: layout.id,
+              name: layout.name.trim().slice(0, 48),
+              theme: [...theme.options].some(option => option.value === layout.theme) ? layout.theme : 'night',
+              widgets: Array.isArray(layout.widgets)
+                ? [...new Set(layout.widgets.filter(id => typeof id === 'string'))] : [...defaultWidgets],
+              auto: layout.auto !== false,
+              effects: WallpaperEffects.normalize(layout.effects),
+              background: typeof layout.background?.id === 'string' && typeof layout.background.name === 'string'
+                ? { id: layout.background.id, name: layout.background.name } : null,
+              positions
+            }];
+          });
+          if (layouts.length) {
+            const active = layouts.some(layout => layout.id === saved.active) ? saved.active : layouts[0].id;
+            return { active, layouts };
+          }
+        }
+      } catch {
+        // A malformed saved layout can be replaced by the defaults.
+      }
+      return {
+        active: 1,
+        layouts: [
+          { id: 1, name: 'Đêm xanh', theme: 'night', widgets: [...defaultWidgets], auto: true, positions: {} },
+          { id: 2, name: 'Rừng đêm', theme: 'forest', widgets: ['clock', 'note'], auto: true, positions: {} },
+          { id: 3, name: 'Hoàng hôn', theme: 'dusk', widgets: ['clock'], auto: true, positions: {} },
+          { id: 4, name: 'Hệ thống', theme: 'night', widgets: ['cpu', 'memory', 'disk', 'temperature'], auto: true, positions: {} }
+        ]
+      };
+    }
+
+    const state = loadLayouts();
+    const activeLayout = () => state.layouts.find(layout => layout.id === state.active);
+    const effects = WallpaperEffects.mount(byId('effects'), byId('wallpaper-background'), byId('particles'), settings => {
+      activeLayout().effects = settings;
+      save();
     });
 
-    // Ambient Particles
-    const canvas = document.getElementById('particles');
-    const ctx = canvas.getContext('2d');
-    let width, height, particles = [];
-
-    function resize() {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+    function save() {
+      return writeStorage(storageKey, JSON.stringify(state));
     }
-    window.addEventListener('resize', resize);
-    resize();
 
-    const PARTICLE_COUNT = 45;
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      particles.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: (Math.random() - 0.5) * 0.4,
-        radius: Math.random() * 2 + 1,
-        alpha: Math.random() * 0.5 + 0.1
+    let imageDatabase;
+    let imageUrl = '';
+    let shownImage = null;
+    let changingImage = false;
+
+    async function accessImage(mode, operation) {
+      imageDatabase ??= new Promise((resolve, reject) => {
+        const request = indexedDB.open('omarchy-wallpaper-images', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('backgrounds');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const database = await imageDatabase;
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction('backgrounds', mode);
+        const request = operation(transaction.objectStore('backgrounds'));
+        transaction.oncomplete = () => resolve(request.result);
+        transaction.onabort = () => reject(transaction.error);
       });
     }
 
-    function animate() {
-      ctx.clearRect(0, 0, width, height);
-
-      for (let i = 0; i < particles.length; i++) {
-        for (let j = i + 1; j < particles.length; j++) {
-          const dx = particles[i].x - particles[j].x;
-          const dy = particles[i].y - particles[j].y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < 140) {
-            ctx.strokeStyle = `rgba(56, 189, 248, ${0.08 * (1 - dist / 140)})`;
-            ctx.lineWidth = 0.8;
-            ctx.beginPath();
-            ctx.moveTo(particles[i].x, particles[i].y);
-            ctx.lineTo(particles[j].x, particles[j].y);
-            ctx.stroke();
-          }
-        }
-      }
-
-      for (const p of particles) {
-        p.x += p.vx;
-        p.y += p.vy;
-        if (p.x < 0) p.x = width;
-        if (p.x > width) p.x = 0;
-        if (p.y < 0) p.y = height;
-        if (p.y > height) p.y = 0;
-
-        ctx.fillStyle = `rgba(56, 189, 248, ${p.alpha})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      requestAnimationFrame(animate);
+    function imageStatus(message = '') {
+      const status = byId('image-status');
+      status.textContent = message;
+      status.hidden = !message;
     }
-    animate();
+
+    function renderImageControls() {
+      const background = activeLayout().background;
+      const name = byId('image-name');
+      name.textContent = background?.name ?? '';
+      name.hidden = !background;
+      byId('choose-image').disabled = changingImage;
+      byId('remove-image').hidden = !background;
+      byId('remove-image').disabled = changingImage;
+    }
+
+    function setImageSource(blob) {
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      imageUrl = blob ? URL.createObjectURL(blob) : '';
+      imageElement.hidden = !blob;
+      if (imageUrl) imageElement.src = imageUrl;
+      else imageElement.removeAttribute('src');
+    }
+
+    async function renderBackground() {
+      renderImageControls();
+      const id = activeLayout().background?.id ?? null;
+      if (id === shownImage) return;
+
+      shownImage = id;
+      imageStatus();
+      setImageSource(null);
+      if (!id) return;
+
+      try {
+        const blob = await accessImage('readonly', store => store.get(id));
+        if (!blob) throw new Error('Missing wallpaper image');
+        if (shownImage === id) setImageSource(blob);
+      } catch {
+        if (shownImage === id && !changingImage) imageStatus('Không thể mở ảnh nền đã lưu.');
+      }
+    }
+
+    function discardUnusedImage(id) {
+      if (id && !state.layouts.some(layout => layout.background?.id === id)) {
+        accessImage('readwrite', store => store.delete(id)).catch(() => {});
+      }
+    }
+
+    async function verifyImage(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    byId('choose-image').addEventListener('click', () => imageFile.click());
+    imageFile.addEventListener('change', async () => {
+      const file = imageFile.files[0];
+      imageFile.value = '';
+      if (!file || changingImage) return;
+
+      const layout = activeLayout();
+      const id = crypto.randomUUID();
+      const previous = layout.background;
+      changingImage = true;
+      renderImageControls();
+      imageStatus('Đang lưu ảnh…');
+      try {
+        await verifyImage(file);
+        await accessImage('readwrite', store => store.put(file, id));
+        if (!state.layouts.includes(layout)) {
+          discardUnusedImage(id);
+          return;
+        }
+        layout.background = { id, name: file.name };
+        if (!save()) {
+          layout.background = previous;
+          discardUnusedImage(id);
+          throw new Error('Could not save layout');
+        }
+        discardUnusedImage(previous?.id);
+        if (layout === activeLayout()) renderBackground();
+      } catch {
+        if (layout === activeLayout()) imageStatus('Không thể lưu ảnh này. Hãy thử tệp ảnh khác.');
+      } finally {
+        changingImage = false;
+        renderImageControls();
+      }
+    });
+    byId('remove-image').addEventListener('click', () => {
+      const layout = activeLayout();
+      const previous = layout.background;
+      if (!previous) return;
+      layout.background = null;
+      if (save()) discardUnusedImage(previous.id);
+      else layout.background = previous;
+      renderBackground();
+    });
+
+    function paintPositions() {
+      const layout = activeLayout();
+      if (layout.auto) return;
+      for (const card of cards) {
+        if (card.hidden) continue;
+        const id = card.dataset.widget;
+        const position = Object.hasOwn(layout.positions, id) ? layout.positions[id] : { x: .5, y: .5 };
+        card.style.left = `${position.x * Math.max(0, stage.clientWidth - card.offsetWidth)}px`;
+        card.style.top = `${position.y * Math.max(0, stage.clientHeight - card.offsetHeight)}px`;
+      }
+    }
+
+    function renderStage() {
+      const layout = activeLayout();
+      stage.classList.toggle('auto', layout.auto);
+      for (const card of cards) card.hidden = !layout.widgets.includes(card.dataset.widget);
+      for (const toggle of toggles) toggle.checked = layout.widgets.includes(toggle.value);
+      byId('auto').disabled = layout.auto;
+      byId('layout-mode').textContent = layout.auto ? 'Bố cục tự động' : 'Bố cục thủ công';
+      paintPositions();
+    }
+
+    function renderLayoutPicker(layout) {
+      layoutCurrent.textContent = layout.name;
+      layoutOptions.replaceChildren(...state.layouts.map(item => {
+        const row = document.createElement('li');
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.textContent = item.name;
+        if (item.id === layout.id) option.setAttribute('aria-current', 'true');
+        option.addEventListener('click', () => {
+          layoutPicker.open = false;
+          if (item.id !== state.active) {
+            state.active = item.id;
+            renderLayout();
+            save();
+          }
+          layoutToggle.focus();
+        });
+        row.append(option);
+        return row;
+      }));
+    }
+
+    function renderLayout() {
+      const layout = activeLayout();
+      renderLayoutPicker(layout);
+      nameInput.value = layout.name;
+      applyTheme(layout.theme);
+      imageStatus();
+      renderBackground();
+      byId('delete').disabled = state.layouts.length === 1;
+      renderStage();
+    }
+
+    function setEditing(editing) {
+      editor.hidden = !editing;
+      byId('workspace').classList.toggle('editing', editing);
+      editButton.textContent = editing ? 'Xong' : 'Chỉnh sửa';
+      editButton.setAttribute('aria-expanded', editing);
+      paintPositions();
+    }
+
+    editButton.addEventListener('click', () => setEditing(editor.hidden));
+    document.addEventListener('pointerdown', event => {
+      if (layoutPicker.open && !layoutPicker.contains(event.target)) layoutPicker.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || deleteDialog.open) return;
+      if (layoutPicker.open) {
+        event.preventDefault();
+        layoutPicker.open = false;
+        layoutToggle.focus();
+      } else if (!editor.hidden && !drag) {
+        setEditing(false);
+        editButton.focus();
+      }
+    });
+
+    byId('rename').addEventListener('submit', event => {
+      event.preventDefault();
+      activeLayout().name = nameInput.value.trim() || activeLayout().name;
+      renderLayout();
+      save();
+    });
+    byId('duplicate').addEventListener('click', () => {
+      const names = new Set(state.layouts.map(layout => layout.name));
+      const base = (nameInput.value.trim() || activeLayout().name).slice(0, 34);
+      let name = `${base} (bản sao)`;
+      for (let number = 2; names.has(name); number++) name = `${base} (bản sao ${number})`;
+      const copy = structuredClone(activeLayout());
+      copy.id = Math.max(...state.layouts.map(layout => layout.id)) + 1;
+      copy.name = name;
+      state.layouts.push(copy);
+      state.active = copy.id;
+      renderLayout();
+      save();
+      nameInput.focus();
+      nameInput.select();
+    });
+    byId('delete').addEventListener('click', () => {
+      byId('delete-name').textContent = activeLayout().name;
+      deleteDialog.showModal();
+    });
+    byId('confirm-delete').addEventListener('submit', event => {
+      event.preventDefault();
+      deleteDialog.close();
+      if (event.submitter?.value !== 'delete' || state.layouts.length < 2) return;
+      const index = state.layouts.findIndex(layout => layout.id === state.active);
+      const [removed] = state.layouts.splice(index, 1);
+      state.active = state.layouts[Math.min(index, state.layouts.length - 1)].id;
+      renderLayout();
+      if (save()) discardUnusedImage(removed.background?.id);
+      layoutToggle.focus();
+    });
+    theme.addEventListener('change', () => {
+      activeLayout().theme = theme.value;
+      applyTheme(theme.value);
+      save();
+    });
+    for (const toggle of toggles) {
+      toggle.addEventListener('change', () => {
+        const layout = activeLayout();
+        layout.widgets = layout.widgets.filter(id => id !== toggle.value);
+        if (toggle.checked) layout.widgets.push(toggle.value);
+        renderStage();
+        if (!layout.auto && toggle.checked && !Object.hasOwn(layout.positions, toggle.value)) {
+          const card = cards.find(item => item.dataset.widget === toggle.value);
+          const others = cards.filter(item => item !== card && !item.hidden).map(item => item.getBoundingClientRect());
+          const bounds = stage.getBoundingClientRect();
+          const availableWidth = Math.max(0, stage.clientWidth - card.offsetWidth);
+          const availableHeight = Math.max(0, stage.clientHeight - card.offsetHeight);
+          const rows = [.5, 0, 1];
+          const positions = rows.flatMap(y => rows.map(x => ({ x, y })));
+          layout.positions[toggle.value] = positions.find(({ x, y }) => {
+            const left = bounds.left + x * availableWidth;
+            const top = bounds.top + y * availableHeight;
+            return others.every(other =>
+              left + card.offsetWidth <= other.left || left >= other.right ||
+              top + card.offsetHeight <= other.top || top >= other.bottom);
+          }) ?? positions[0];
+          paintPositions();
+        }
+        save();
+      });
+    }
+    byId('auto').addEventListener('click', () => {
+      activeLayout().auto = true;
+      renderStage();
+      save();
+    });
+
+    function positionAt(card, left, top) {
+      const width = stage.clientWidth - card.offsetWidth;
+      const height = stage.clientHeight - card.offsetHeight;
+      return { x: width > 0 ? clamp(left / width) : 0, y: height > 0 ? clamp(top / height) : 0 };
+    }
+
+    function startManualLayout() {
+      const layout = activeLayout();
+      if (!layout.auto) return;
+      for (const card of cards) {
+        if (!card.hidden) layout.positions[card.dataset.widget] = positionAt(card, card.offsetLeft, card.offsetTop);
+      }
+      layout.auto = false;
+      renderStage();
+    }
+
+    let drag = null;
+    for (const card of cards) {
+      const handle = card.querySelector('.handle');
+      const id = card.dataset.widget;
+      handle.addEventListener('pointerdown', event => {
+        if (drag || !event.isPrimary || event.button !== 0) return;
+        handle.setPointerCapture(event.pointerId);
+        drag = {
+          id: event.pointerId, layout: activeLayout(),
+          x: event.clientX - card.getBoundingClientRect().left,
+          y: event.clientY - card.getBoundingClientRect().top,
+          startX: event.clientX, startY: event.clientY,
+          moved: false
+        };
+      });
+      handle.addEventListener('pointermove', event => {
+        if (drag?.id !== event.pointerId || !handle.hasPointerCapture(event.pointerId) ||
+            drag.layout !== activeLayout()) return;
+        if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4) return;
+        startManualLayout();
+        drag.moved = true;
+        card.classList.add('moving');
+        const bounds = stage.getBoundingClientRect();
+        drag.layout.positions[id] = positionAt(card, event.clientX - bounds.left - drag.x, event.clientY - bounds.top - drag.y);
+        paintPositions();
+      });
+      handle.addEventListener('lostpointercapture', event => {
+        if (drag?.id !== event.pointerId) return;
+        card.classList.remove('moving');
+        if (drag.moved) save();
+        drag = null;
+      });
+      handle.addEventListener('keydown', event => {
+        const direction = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[event.key];
+        if (!direction || drag) return;
+        event.preventDefault();
+        startManualLayout();
+        const step = event.shiftKey ? 4 : 20;
+        activeLayout().positions[id] = positionAt(card, card.offsetLeft + direction[0] * step, card.offsetTop + direction[1] * step);
+        paintPositions();
+        save();
+      });
+    }
+
+    function applyTheme(value) {
+      theme.value = value;
+      document.documentElement.dataset.theme = value;
+      effects.render(activeLayout().effects);
+    }
+
+    new ResizeObserver(paintPositions).observe(stage);
+    renderLayout();
+
   </script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 #include <QGuiApplication>
 #include <QQuickView>
+#include <QQuickItem>
 #include <QQmlContext>
 #include <QScreen>
 #include <QDir>
@@ -9,8 +10,11 @@
 #include <QJsonArray>
 #include <QDebug>
 #include <QtWebEngineQuick>
+#include <QQuickWebEngineProfile>
 #include <LayerShellQt/window.h>
 #include <QMap>
+#include <QSet>
+#include <QTimer>
 #include <QVector>
 #include <QRect>
 #include <QRegion>
@@ -21,12 +25,18 @@
 #include <QKeyEvent>
 #include <iostream>
 
+#include "systemstats.h"
+
 static QString getSocketPath() {
     QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
     if (runtimeDir.isEmpty()) {
         runtimeDir = QDir::tempPath();
     }
     return runtimeDir + "/omarchy-html-wallpaper.sock";
+}
+
+static QString sampleWallpaperPath() {
+    return QDir::homePath() + "/.config/omarchy/wallpapers/hdmi.html";
 }
 
 struct MonitorConfig {
@@ -40,6 +50,8 @@ class WallpaperManager : public QObject {
 public:
     explicit WallpaperManager(QObject *parent = nullptr) : QObject(parent) {
         loadConfig();
+        m_statsTimer.setInterval(2000);
+        connect(&m_statsTimer, &QTimer::timeout, this, &WallpaperManager::publishSystemStats);
         connect(qApp, &QGuiApplication::screenAdded, this, &WallpaperManager::onScreenAdded);
         connect(qApp, &QGuiApplication::screenRemoved, this, &WallpaperManager::onScreenRemoved);
         setupScreens();
@@ -68,6 +80,9 @@ public:
                 QString screenName = it.key();
                 QJsonObject monObj = it.value().toObject();
                 QString url = monObj.value("url").toString();
+                if (url.startsWith("~/")) {
+                    url = QUrl::fromLocalFile(QDir::homePath() + url.mid(1)).toString();
+                }
                 bool interactive = monObj.value("interactive").toBool(false);
 
                 QVector<QRect> regions;
@@ -92,7 +107,7 @@ public:
         // Default fallback specifically for HDMI-A-1 if not explicitly in config:
         if (!m_configs.contains("HDMI-A-1")) {
             m_configs["HDMI-A-1"] = {
-                "file://" + QDir::homePath() + "/.config/omarchy/wallpapers/hdmi.html",
+                QUrl::fromLocalFile(sampleWallpaperPath()).toString(),
                 false,
                 {}
             };
@@ -111,13 +126,17 @@ public:
         if (!m_configs.contains(name)) return;
         if (m_views.contains(name)) return;
 
-        QString url = m_configs[name].url;
+        const QUrl url(m_configs[name].url);
+        const bool isSample = url.isLocalFile() && QDir::cleanPath(url.toLocalFile()) == sampleWallpaperPath();
         qDebug() << "[omarchy-html-wallpaper] Initializing wallpaper for screen:" << name << "URL:" << url;
 
         QQuickView *view = new QQuickView();
+        view->QObject::setParent(this);
         view->setResizeMode(QQuickView::SizeRootObjectToView);
         view->setScreen(screen);
         view->rootContext()->setContextProperty("wallpaperUrl", url);
+        view->rootContext()->setContextProperty("wallpaperProfile",
+            isSample ? sampleProfile(name) : QQuickWebEngineProfile::defaultProfile());
         view->setSource(QUrl("qrc:/wallpaper.qml"));
         view->setColor(QColor(Qt::transparent));
         view->installEventFilter(this);
@@ -139,6 +158,14 @@ public:
 
         view->show();
         m_views[name] = view;
+
+        if (isSample && view->rootObject()) {
+            m_statsViews.insert(view);
+            if (!m_statsTimer.isActive()) {
+                m_systemStats.sample();
+                m_statsTimer.start();
+            }
+        }
 
         connect(view, &QWindow::widthChanged, this, [this, name]() { applyInteraction(name); });
         connect(view, &QWindow::heightChanged, this, [this, name]() { applyInteraction(name); });
@@ -178,7 +205,7 @@ public:
             qDebug() << "[omarchy-html-wallpaper] Interaction on" << screenName << "set to: PASSTHROUGH (off)";
         } else {
             // Mode 2 & 3: Interactive
-            if (!cfg.regions.isEmpty()) {
+            if (!cfg.regions.isEmpty() && !m_fullInteraction.contains(screenName)) {
                 // Selective Region Masking: only specified bounding boxes receive mouse events
                 QRegion selectiveMask;
                 for (const QRect &r : cfg.regions) {
@@ -218,6 +245,7 @@ public:
 
         bool nextState = !m_configs[screenName].interactive;
         m_configs[screenName].interactive = nextState;
+        m_fullInteraction.remove(screenName);
         applyInteraction(screenName);
 
         if (nextState && m_views.contains(screenName)) {
@@ -233,8 +261,21 @@ public:
         });
     }
 
+    bool enableEditing(const QString &targetScreen) {
+        const QString screenName = targetScreen.isEmpty() && !m_views.isEmpty()
+            ? m_views.firstKey() : targetScreen;
+        if (!m_views.contains(screenName)) return false;
+
+        m_configs[screenName].interactive = true;
+        m_fullInteraction.insert(screenName);
+        applyInteraction(screenName);
+        m_views[screenName]->requestActivate();
+        return true;
+    }
+
     void reloadConfig() {
         qDebug() << "[omarchy-html-wallpaper] Reloading configuration...";
+        m_fullInteraction.clear();
         loadConfig();
         for (auto it = m_views.begin(); it != m_views.end(); ++it) {
             applyInteraction(it.key());
@@ -271,15 +312,37 @@ public:
         for (auto it = m_views.begin(); it != m_views.end(); ) {
             if (it.value()->screen() == screen) {
                 qDebug() << "[omarchy-html-wallpaper] Screen disconnected, cleanup:" << it.key();
+                m_fullInteraction.remove(it.key());
+                m_statsViews.remove(it.value());
                 it.value()->deleteLater();
                 it = m_views.erase(it);
             } else {
                 ++it;
             }
         }
+        if (m_statsViews.isEmpty()) {
+            m_statsTimer.stop();
+            m_systemStats.reset();
+        }
     }
 
 private:
+    void publishSystemStats() {
+        const QVariant snapshot(QString::fromUtf8(QJsonDocument(m_systemStats.sample()).toJson(QJsonDocument::Compact)));
+        for (auto *view : m_statsViews) {
+            QMetaObject::invokeMethod(view->rootObject(), "publishSystemStats", Q_ARG(QVariant, snapshot));
+        }
+    }
+
+    QQuickWebEngineProfile *sampleProfile(const QString &screenName) {
+        auto *&profile = m_sampleProfiles[screenName];
+        if (!profile) {
+            const QString storageName = "wallpaper-" + QString::fromLatin1(screenName.toUtf8().toHex());
+            profile = new QQuickWebEngineProfile(storageName, qApp);
+        }
+        return profile;
+    }
+
     void setupIpcServer() {
         QString sockPath = getSocketPath();
         QLocalServer::removeServer(sockPath);
@@ -297,6 +360,8 @@ private:
                 if (action == "toggle") {
                     toggleInteractive(arg);
                     client->write("OK\n");
+                } else if (action == "edit") {
+                    client->write(enableEditing(arg) ? "OK\n" : "ERROR: No active wallpaper on the requested monitor\n");
                 } else if (action == "reload") {
                     reloadConfig();
                     client->write("OK\n");
@@ -319,6 +384,11 @@ private:
 
     QMap<QString, MonitorConfig> m_configs;
     QMap<QString, QQuickView*> m_views;
+    QSet<QString> m_fullInteraction;
+    QMap<QString, QQuickWebEngineProfile*> m_sampleProfiles;
+    QSet<QQuickView*> m_statsViews;
+    QTimer m_statsTimer;
+    SystemStats m_systemStats;
     QLocalServer *m_ipcServer = nullptr;
 };
 
@@ -338,11 +408,17 @@ static int handleClientCommand(const QString &command, const QString &arg) {
     socket.write(msg.toUtf8() + "\n");
     socket.flush();
 
-    if (socket.waitForReadyRead(2000)) {
-        QByteArray response = socket.readAll();
-        std::cout << response.constData();
+    if (!socket.bytesAvailable() && !socket.waitForReadyRead(2000)) {
+        std::cerr << "Lỗi: Không nhận được phản hồi từ dịch vụ.\n";
+        return 1;
     }
+    const QByteArray response = socket.readAll();
     socket.disconnectFromServer();
+    if (response.startsWith("ERROR:")) {
+        std::cerr << response.constData();
+        return 1;
+    }
+    std::cout << response.constData();
     return 0;
 }
 
@@ -353,6 +429,11 @@ int main(int argc, char *argv[]) {
             QCoreApplication app(argc, argv);
             QString target = (argc >= 3) ? QString::fromLocal8Bit(argv[2]) : "";
             return handleClientCommand("toggle", target);
+        }
+        if (firstArg == "edit" || firstArg == "--edit") {
+            QCoreApplication app(argc, argv);
+            QString target = (argc >= 3) ? QString::fromLocal8Bit(argv[2]) : "";
+            return handleClientCommand("edit", target);
         }
         if (firstArg == "reload" || firstArg == "--reload") {
             QCoreApplication app(argc, argv);
@@ -366,6 +447,7 @@ int main(int argc, char *argv[]) {
             std::cout << "Sử dụng: omarchy-html-wallpaper [lệnh]\n\n"
                       << "Lệnh điều khiển:\n"
                       << "  toggle [tên_màn_hình]   Bật / Tắt chế độ tương tác (Interactive Toggle)\n"
+                      << "  edit [tên_màn_hình]     Bật tương tác toàn màn hình để chỉnh bố cục\n"
                       << "  reload                  Tải lại cấu hình html-backgrounds.json\n"
                       << "  status                  Xem trạng thái các màn hình dạng JSON\n"
                       << "  (không có tham số)      Khởi chạy daemon dịch vụ hình nền\n";
