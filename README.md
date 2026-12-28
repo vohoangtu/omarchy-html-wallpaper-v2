@@ -4,6 +4,8 @@ A lightweight, native Wayland Layer Shell wallpaper engine that renders interact
 
 Một công cụ hiển thị hình nền định dạng HTML độc lập cho từng màn hình (như `HDMI-A-1`), tích hợp mượt mà với môi trường Omarchy Linux (Hyprland / Wayland).
 
+> 🔖 Đây là **phiên bản 2**. Phiên bản 01 (đã lưu trữ, chỉ đọc): [vohoangtu/omarchy-html-wallpaper](https://github.com/vohoangtu/omarchy-html-wallpaper).
+
 ---
 
 ## ✨ Tính năng nổi bật (Features)
