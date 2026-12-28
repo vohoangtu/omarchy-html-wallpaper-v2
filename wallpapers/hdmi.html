@@ -74,7 +74,7 @@
     button:hover { border-color: var(--accent); }
     button:disabled { cursor: default; opacity: .55; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    button[aria-expanded="true"], .primary {
+    .primary {
       color: var(--background);
       background: var(--accent);
       border-color: var(--accent);
@@ -88,21 +88,13 @@
       padding: clamp(8px, 2vw, 28px);
       gap: .75rem;
     }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .55rem;
-      align-self: flex-end;
-      font-size: .875rem;
-    }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
     .layout-picker { position: relative; z-index: 2; }
     .layout-picker summary {
       display: flex;
       align-items: center;
       gap: .5rem;
-      min-width: 0;
-      max-width: min(42vw, 220px);
+      justify-content: space-between;
       padding: .5rem .7rem;
       color: var(--ink);
       background: var(--background);
@@ -117,10 +109,7 @@
     #layout-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .layout-options {
       position: absolute;
-      inset: calc(100% + .3rem) 0 auto auto;
-      width: max-content;
-      min-width: 100%;
-      max-width: min(60vw, 270px);
+      inset: calc(100% + .3rem) 0 auto;
       max-height: min(50vh, 320px);
       margin: 0;
       padding: .25rem;
@@ -186,7 +175,7 @@
       height: min(100%, clamp(108px, 27cqh, 166px));
     }
     .card.moving { z-index: 1; border-color: var(--accent); }
-    .caption, #layout-label, .hint { color: var(--muted); }
+    .caption, .hint { color: var(--muted); }
     .caption {
       display: flex;
       align-items: center;
@@ -286,19 +275,21 @@
   </div>
   <canvas id="particles" aria-hidden="true"></canvas>
   <main class="shell">
-    <header class="toolbar">
-      <span id="layout-label">Giao diện</span>
-      <details class="layout-picker" id="layout">
-        <summary id="layout-toggle" aria-labelledby="layout-label layout-current"><span id="layout-current"></span></summary>
-        <ul class="layout-options" id="layout-options"></ul>
-      </details>
-      <button id="edit" type="button" aria-expanded="false" aria-controls="editor">Chỉnh sửa</button>
-    </header>
     <div class="workspace" id="workspace">
       <div class="stage auto" id="stage" aria-label="Bố cục widget"></div>
       <aside class="panel" id="editor" aria-labelledby="editor-title" hidden>
-        <h1 id="editor-title">Chỉnh sửa giao diện</h1>
+        <header class="panel-header">
+          <h1 id="editor-title">Chỉnh sửa giao diện</h1>
+          <button id="close-editor" type="button" class="primary">Xong</button>
+        </header>
         <section aria-label="Quản lý giao diện">
+          <div class="field">
+            <span id="layout-label">Giao diện</span>
+            <details class="layout-picker" id="layout">
+              <summary id="layout-toggle" aria-labelledby="layout-label layout-current"><span id="layout-current"></span></summary>
+              <ul class="layout-options" id="layout-options"></ul>
+            </details>
+          </div>
           <form id="rename" class="field">
             <label for="layout-name">Tên giao diện</label>
             <input id="layout-name" maxlength="48" required>
@@ -427,12 +418,14 @@
     const nameInput = byId('layout-name');
     const theme = byId('theme');
     const editor = byId('editor');
-    const editButton = byId('edit');
     const deleteDialog = byId('delete-dialog');
     const imageFile = byId('image-file');
     const imageElement = byId('wallpaper-image');
     const storageKey = 'omarchy_wallpaper_layouts_v1';
     const defaultWidgets = ['clock', 'note', 'counter'];
+    // Layouts saved before the four system widgets were merged still use their old IDs.
+    const legacySystemWidgets = ['cpu', 'memory', 'disk', 'temperature'];
+    const currentWidgetId = id => legacySystemWidgets.includes(id) ? 'system' : id;
     const clamp = value => Math.max(0, Math.min(1, value));
 
     function readStorage(key) {
@@ -470,7 +463,7 @@
             seen.add(layout.id);
             const positions = Object.fromEntries(Object.entries(layout.positions ?? {}).flatMap(([id, position]) =>
               Number.isFinite(position?.x) && Number.isFinite(position?.y)
-                ? [[id, { x: clamp(position.x), y: clamp(position.y) }]]
+                ? [[currentWidgetId(id), { x: clamp(position.x), y: clamp(position.y) }]]
                 : []
             ));
             return [{
@@ -478,7 +471,7 @@
               name: layout.name.trim().slice(0, 48),
               theme: [...theme.options].some(option => option.value === layout.theme) ? layout.theme : 'night',
               widgets: Array.isArray(layout.widgets)
-                ? [...new Set(layout.widgets.filter(id => typeof id === 'string'))] : [...defaultWidgets],
+                ? [...new Set(layout.widgets.filter(id => typeof id === 'string').map(currentWidgetId))] : [...defaultWidgets],
               auto: layout.auto !== false,
               effects: WallpaperEffects.normalize(layout.effects),
               background: typeof layout.background?.id === 'string' && typeof layout.background.name === 'string'
@@ -500,7 +493,7 @@
           { id: 1, name: 'Đêm xanh', theme: 'night', widgets: [...defaultWidgets], auto: true, positions: {} },
           { id: 2, name: 'Rừng đêm', theme: 'forest', widgets: ['clock', 'note'], auto: true, positions: {} },
           { id: 3, name: 'Hoàng hôn', theme: 'dusk', widgets: ['clock'], auto: true, positions: {} },
-          { id: 4, name: 'Hệ thống', theme: 'night', widgets: ['cpu', 'memory', 'disk', 'temperature'], auto: true, positions: {} }
+          { id: 4, name: 'Hệ thống', theme: 'night', widgets: ['system'], auto: true, positions: {} }
         ]
       };
     }
@@ -698,13 +691,18 @@
 
     function setEditing(editing) {
       editor.hidden = !editing;
+      layoutPicker.open = false;
       byId('workspace').classList.toggle('editing', editing);
-      editButton.textContent = editing ? 'Xong' : 'Chỉnh sửa';
-      editButton.setAttribute('aria-expanded', editing);
       paintPositions();
     }
 
-    editButton.addEventListener('click', () => setEditing(editor.hidden));
+    byId('close-editor').addEventListener('click', () => setEditing(false));
+    // Called by `omarchy-html-wallpaper edit`; returns whether the editor is now open.
+    window.toggleEditor = () => {
+      deleteDialog.close();
+      setEditing(editor.hidden);
+      return !editor.hidden;
+    };
     document.addEventListener('pointerdown', event => {
       if (layoutPicker.open && !layoutPicker.contains(event.target)) layoutPicker.open = false;
     });
@@ -716,7 +714,6 @@
         layoutToggle.focus();
       } else if (!editor.hidden && !drag) {
         setEditing(false);
-        editButton.focus();
       }
     });
 

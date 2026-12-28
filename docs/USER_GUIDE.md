@@ -9,7 +9,7 @@ Tài liệu này hướng dẫn cách cấu hình, sử dụng tính năng tươ
 Bạn có thể chuyển đổi giữa **Chế độ Desktop bình thường (chuột xuyên qua)** và **Chế độ Tương tác (click vào web)** bằng 2 cách:
 
 ### 1.1. Bằng phím tắt (Khuyên dùng)
-- **`SUPER + ALT + W`**: Bật hoặc Tắt nhanh chế độ tương tác.
+- **`SUPER + ALT + W`**: Bật hoặc Tắt nhanh chế độ tương tác. `install.sh` tự thêm phím này vào `~/.config/hypr/bindings.lua`; để tắt, comment dòng đó bằng `--` (cài lại sẽ không thêm nữa).
 - Hệ thống sẽ hiển thị thông báo popup trên màn hình:
   - 🔔 *Tương tác: BẬT (Interactive ON)*
   - 🔔 *Tương tác: TẮT (Passthrough)*
@@ -84,11 +84,11 @@ Nếu bạn chỉ muốn click chuột vào một widget cụ thể (ví dụ: m
 
 ## 4. Đổi giao diện và sắp xếp widget
 
-1. Bật tương tác để sử dụng thanh điều khiển ở góc trên bên phải. Nếu màn hình dùng `regions`, chạy `omarchy-html-wallpaper edit HDMI-A-1` để bật tương tác toàn màn hình trong lúc chỉnh sửa.
-2. Dùng danh sách **Giao diện** để chuyển ngay giữa các bố cục. Trang mẫu có sẵn **Đêm xanh**, **Rừng đêm**, **Hoàng hôn** và **Hệ thống** khi chưa có bố cục đã lưu.
-3. Mở **Chỉnh sửa** để tạo bản sao, đổi tên, xóa hoặc chọn bảng màu giao diện. Dùng các ô chọn để thêm hoặc ẩn widget.
+1. Bấm `SUPER + ALT + E` (hoặc chạy `omarchy-html-wallpaper edit HDMI-A-1`) để mở bảng **Chỉnh sửa** và bật nhận chuột toàn màn hình, kể cả khi màn hình dùng `regions`. Wallpaper không có nút mở bảng.
+2. Dùng danh sách **Giao diện** ở đầu bảng để chuyển ngay giữa các bố cục. Trang mẫu có sẵn **Đêm xanh**, **Rừng đêm**, **Hoàng hôn** và **Hệ thống** khi chưa có bố cục đã lưu.
+3. Trong bảng **Chỉnh sửa**, bạn có thể tạo bản sao, đổi tên, xóa hoặc chọn bảng màu giao diện. Dùng các ô chọn để thêm hoặc ẩn widget.
 4. Kéo tay nắm **⠿** trên widget hoặc dùng phím mũi tên để đặt vị trí. Bấm **Tự sắp xếp** để căn lại các widget theo kích thước màn hình.
-5. Bấm **Xong** hoặc `Esc` để đóng bảng chỉnh sửa. Dùng `omarchy-html-wallpaper toggle HDMI-A-1` để trả lại chế độ chuột xuyên qua.
+5. Bấm lại `SUPER + ALT + E` để đóng bảng và trả chuột về trạng thái trước đó. **Xong** hoặc `Esc` chỉ đóng bảng, wallpaper vẫn nhận chuột; bấm `SUPER + ALT + W` để chuột xuyên qua.
 
 Giao diện đang chọn và các thay đổi được lưu tự động cho từng màn hình dùng trang mẫu `hdmi.html`. Ghi chú được dùng chung giữa các giao diện trên cùng màn hình.
 
@@ -104,14 +104,14 @@ Chạy lại `./install.sh` để cập nhật trang mẫu có sẵn. Trình cà
 
 ## 5. Theo dõi tình trạng máy tính
 
-Chọn **Hệ thống** trên bản cài mới hoặc mở **Chỉnh sửa** trong một bố cục đã lưu rồi bật các widget bạn muốn:
+Chọn **Hệ thống** trên bản cài mới hoặc mở **Chỉnh sửa** trong một bố cục đã lưu rồi bật widget **Hệ thống**. Widget này gộp cả bốn chỉ số:
 
 - **CPU** hiển thị mức sử dụng tổng của các lõi.
 - **RAM** hiển thị dung lượng đã dùng và tổng dung lượng.
 - **Ổ đĩa /** hiển thị dung lượng đã dùng trên phân vùng hệ thống.
 - **Nhiệt độ CPU** hiển thị số đo bằng °C khi Linux cung cấp cảm biến CPU tương thích.
 
-Các widget nhận dữ liệu trực tiếp từ ứng dụng wallpaper khoảng hai giây một lần.
+Widget nhận dữ liệu trực tiếp từ ứng dụng wallpaper khoảng hai giây một lần. Bố cục đã lưu với các widget riêng lẻ trước đây tự chuyển sang widget gộp.
 
 ## 6. Viết widget tùy chỉnh
 
