@@ -4,6 +4,7 @@ set -euo pipefail
 BIN_NAME="omarchy-html-wallpaper"
 INSTALL_BIN_DIR="$HOME/.local/bin"
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
+HYPR_BINDINGS="$HOME/.config/hypr/bindings.lua"
 
 echo "=== Gỡ cài đặt Omarchy HTML Wallpaper Engine ==="
 
@@ -29,6 +30,15 @@ fi
 if [[ -f "$INSTALL_BIN_DIR/$BIN_NAME" ]]; then
     rm -f "$INSTALL_BIN_DIR/$BIN_NAME"
     echo "Đã xóa file thực thi $INSTALL_BIN_DIR/$BIN_NAME."
+fi
+
+# 4. Xóa phím tắt do install.sh thêm vào
+if [[ -f "$HYPR_BINDINGS" ]]; then
+    sed -i --follow-symlinks \
+        -e "/^o\.bind(\"SUPER + ALT + W\", \"Toggle HTML wallpaper\", \"$BIN_NAME toggle\")\$/d" \
+        -e "/^o\.bind(\"SUPER + ALT + E\", \"Edit HTML wallpaper\", \"$BIN_NAME edit\")\$/d" \
+        "$HYPR_BINDINGS"
+    echo "Đã gỡ phím tắt khỏi $HYPR_BINDINGS."
 fi
 
 echo ""

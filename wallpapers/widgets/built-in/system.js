@@ -1,60 +1,7 @@
 (() => {
   const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
-  const unavailable = 'Không đọc được dữ liệu';
-  const subscribers = [];
 
-  const statsTimeout = setTimeout(() => {
-    for (const update of subscribers) update(null);
-  }, 6000);
-  window.addEventListener('omarchy-system-stats', ({ detail }) => {
-    if (!detail) return;
-    clearTimeout(statsTimeout);
-    for (const update of subscribers) update(detail);
-  });
-
-  function registerMetric(id, label, format, meterLabel) {
-    WallpaperWidgets.register({
-      id,
-      label,
-      className: 'metric',
-      mount(content) {
-        const value = document.createElement('div');
-        value.className = 'metric-value';
-        value.textContent = '—';
-        content.append(value);
-
-        const meter = meterLabel ? document.createElement('meter') : null;
-        if (meter) {
-          meter.min = 0;
-          meter.max = 100;
-          meter.hidden = true;
-          meter.setAttribute('aria-label', meterLabel);
-          content.append(meter);
-        }
-
-        const description = document.createElement('p');
-        description.className = 'hint metric-detail';
-        description.textContent = 'Đang chờ dữ liệu…';
-        content.append(description);
-
-        subscribers.push(snapshot => {
-          if (!snapshot) {
-            description.textContent = 'Cần chạy bằng ứng dụng wallpaper';
-            return;
-          }
-          const { text = '—', detail = unavailable, percent } = format(snapshot[id]);
-          value.textContent = text;
-          description.textContent = detail;
-          if (meter) {
-            meter.hidden = !Number.isFinite(percent);
-            if (!meter.hidden) meter.value = percent;
-          }
-        });
-      }
-    });
-  }
-
-  function usage(percent, detail) {
+  function usage(percent, detail = '') {
     return { text: `${Math.round(percent)}%`, detail, percent };
   }
 
@@ -66,15 +13,62 @@
     const unit = large ? 'TiB' : 'GiB';
     const used = numberFormat.format(data.used / divisor);
     const total = numberFormat.format(data.total / divisor);
-    return usage(100 * data.used / data.total, `${used} / ${total} ${unit} đã dùng`);
+    return usage(100 * data.used / data.total, `${used} / ${total} ${unit}`);
   }
 
-  registerMetric('cpu', 'CPU', percent => Number.isFinite(percent)
-    ? usage(percent, 'Mức sử dụng toàn bộ CPU')
-    : {}, 'Mức sử dụng CPU');
-  registerMetric('memory', 'RAM', capacity, 'Mức sử dụng RAM');
-  registerMetric('disk', 'Ổ đĩa /', capacity, 'Mức sử dụng phân vùng hệ thống');
-  registerMetric('temperature', 'Nhiệt độ CPU', degrees => Number.isFinite(degrees)
-    ? { text: `${numberFormat.format(degrees)} °C`, detail: 'Cảm biến CPU' }
-    : { detail: 'Không có dữ liệu cảm biến CPU' });
+  // Keys match the snapshot sent by src/systemstats.cpp.
+  const metrics = {
+    cpu: { label: 'CPU', format: percent => Number.isFinite(percent) ? usage(percent) : {} },
+    memory: { label: 'RAM', format: capacity },
+    disk: { label: 'Ổ đĩa /', format: capacity },
+    temperature: {
+      label: 'Nhiệt độ CPU',
+      format: degrees => Number.isFinite(degrees) ? { text: `${numberFormat.format(degrees)} °C`, detail: '' } : {}
+    }
+  };
+
+  function mountMetric(content, { label, format }) {
+    const row = document.createElement('div');
+    row.className = 'metric';
+    row.innerHTML = `
+      <span class="metric-label"></span>
+      <span class="hint metric-detail"></span>
+      <span class="metric-value">—</span>
+      <meter min="0" max="100" hidden></meter>`;
+    row.querySelector('.metric-label').textContent = label;
+    const meter = row.querySelector('meter');
+    meter.setAttribute('aria-label', `Mức sử dụng ${label}`);
+    content.append(row);
+
+    return data => {
+      const { text = '—', detail = 'Không có dữ liệu', percent } = format(data);
+      row.querySelector('.metric-value').textContent = text;
+      row.querySelector('.metric-detail').textContent = detail;
+      meter.hidden = !Number.isFinite(percent);
+      if (!meter.hidden) meter.value = percent;
+    };
+  }
+
+  WallpaperWidgets.register({
+    id: 'system',
+    label: 'Hệ thống',
+    className: 'system-widget',
+    mount(content) {
+      const updates = Object.entries(metrics).map(([key, metric]) => [key, mountMetric(content, metric)]);
+      const status = document.createElement('p');
+      status.className = 'hint system-status';
+      status.textContent = 'Đang chờ dữ liệu…';
+      content.append(status);
+
+      const timeout = setTimeout(() => {
+        status.textContent = 'Cần chạy bằng ứng dụng wallpaper';
+      }, 6000);
+      window.addEventListener('omarchy-system-stats', ({ detail }) => {
+        if (!detail) return;
+        clearTimeout(timeout);
+        status.hidden = true;
+        for (const [key, update] of updates) update(detail[key]);
+      });
+    }
+  });
 })();

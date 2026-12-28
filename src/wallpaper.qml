@@ -13,6 +13,12 @@ Item {
                               + snapshot + " }));")
     }
 
+    function toggleEditor(screenName) {
+        // Pages without an editor just become interactive.
+        webview.runJavaScript("typeof window.toggleEditor === 'function' ? window.toggleEditor() : true",
+                              editing => wallpaperManager.setEditing(screenName, editing !== false))
+    }
+
     WebEngineView {
         id: webview
         anchors.fill: parent

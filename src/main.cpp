@@ -135,6 +135,7 @@ public:
         view->setResizeMode(QQuickView::SizeRootObjectToView);
         view->setScreen(screen);
         view->rootContext()->setContextProperty("wallpaperUrl", url);
+        view->rootContext()->setContextProperty("wallpaperManager", this);
         view->rootContext()->setContextProperty("wallpaperProfile",
             isSample ? sampleProfile(name) : QQuickWebEngineProfile::defaultProfile());
         view->setSource(QUrl("qrc:/wallpaper.qml"));
@@ -261,16 +262,30 @@ public:
         });
     }
 
-    bool enableEditing(const QString &targetScreen) {
+    bool toggleEditor(const QString &targetScreen) {
         const QString screenName = targetScreen.isEmpty() && !m_views.isEmpty()
             ? m_views.firstKey() : targetScreen;
-        if (!m_views.contains(screenName)) return false;
+        if (!m_views.contains(screenName) || !m_views[screenName]->rootObject()) return false;
 
-        m_configs[screenName].interactive = true;
-        m_fullInteraction.insert(screenName);
+        return QMetaObject::invokeMethod(m_views[screenName]->rootObject(), "toggleEditor",
+                                         Q_ARG(QVariant, screenName));
+    }
+
+    // Called from wallpaper.qml once the page reports whether its editor is open.
+    Q_INVOKABLE void setEditing(const QString &screenName, bool editing) {
+        if (!m_views.contains(screenName)) return;
+
+        MonitorConfig &cfg = m_configs[screenName];
+        if (editing) {
+            if (!m_fullInteraction.contains(screenName)) {
+                m_fullInteraction.insert(screenName, cfg.interactive);
+            }
+            cfg.interactive = true;
+        } else if (m_fullInteraction.contains(screenName)) {
+            cfg.interactive = m_fullInteraction.take(screenName);
+        }
         applyInteraction(screenName);
-        m_views[screenName]->requestActivate();
-        return true;
+        if (editing) m_views[screenName]->requestActivate();
     }
 
     void reloadConfig() {
@@ -361,7 +376,7 @@ private:
                     toggleInteractive(arg);
                     client->write("OK\n");
                 } else if (action == "edit") {
-                    client->write(enableEditing(arg) ? "OK\n" : "ERROR: No active wallpaper on the requested monitor\n");
+                    client->write(toggleEditor(arg) ? "OK\n" : "ERROR: No active wallpaper on the requested monitor\n");
                 } else if (action == "reload") {
                     reloadConfig();
                     client->write("OK\n");
@@ -384,7 +399,8 @@ private:
 
     QMap<QString, MonitorConfig> m_configs;
     QMap<QString, QQuickView*> m_views;
-    QSet<QString> m_fullInteraction;
+    // Screens being edited -> whether they were interactive before.
+    QMap<QString, bool> m_fullInteraction;
     QMap<QString, QQuickWebEngineProfile*> m_sampleProfiles;
     QSet<QQuickView*> m_statsViews;
     QTimer m_statsTimer;
@@ -447,7 +463,7 @@ int main(int argc, char *argv[]) {
             std::cout << "Sử dụng: omarchy-html-wallpaper [lệnh]\n\n"
                       << "Lệnh điều khiển:\n"
                       << "  toggle [tên_màn_hình]   Bật / Tắt chế độ tương tác (Interactive Toggle)\n"
-                      << "  edit [tên_màn_hình]     Bật tương tác toàn màn hình để chỉnh bố cục\n"
+                      << "  edit [tên_màn_hình]     Mở / Đóng bảng Chỉnh sửa trên wallpaper\n"
                       << "  reload                  Tải lại cấu hình html-backgrounds.json\n"
                       << "  status                  Xem trạng thái các màn hình dạng JSON\n"
                       << "  (không có tham số)      Khởi chạy daemon dịch vụ hình nền\n";
